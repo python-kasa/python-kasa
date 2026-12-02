@@ -162,6 +162,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
 - **KL135**
   - Hardware: 1.0 (US) / Firmware: 1.0.15
   - Hardware: 1.0 (US) / Firmware: 1.0.6
+  - Hardware: 2.6 (US) / Firmware: 1.0.9
 - **KL50**
   - Hardware: 1.0 (US) / Firmware: 1.1.13
 - **KL60**
