@@ -138,7 +138,7 @@ class TemperatureControl(SmartModule):
         return set(self._device.sys_info["trv_states"])
 
     async def set_target_temperature(self, target: float) -> dict:
-        """Set target temperature."""
+        """Set target temperature without changing the thermostat state."""
         if (
             target < self.minimum_target_temperature
             or target > self.maximum_target_temperature
@@ -148,12 +148,7 @@ class TemperatureControl(SmartModule):
                 f"[{self.minimum_target_temperature},{self.maximum_target_temperature}]"
             )
 
-        payload = {"target_temp": target}
-        # If the device has frost protection, we set it off to enable heating
-        if "frost_protection_on" in self._device.sys_info:
-            payload["frost_protection_on"] = False
-
-        return await self.call("set_device_info", payload)
+        return await self.call("set_device_info", {"target_temp": target})
 
     @property
     def temperature_offset(self) -> int:
