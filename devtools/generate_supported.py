@@ -60,14 +60,7 @@ def _fn(key: str) -> str:
 
 # Fixtures of versions known not to work, keyed by path below FIXTURE_FOLDER,
 # with the reason shown in SUPPORTED.md
-UNSUPPORTED_VERSIONS = {
-    "smart/EP25(US)_2.6_1.4.1.json": "TPAP encryption",
-    "smart/KP125M(US)_1.0_1.4.1.json": "TPAP encryption",
-    "smart/P110(EU)_1.0_1.4.0.json": "TPAP encryption",
-    "smart/P110M(FR)_1.0_1.4.1.json": "TPAP encryption",
-    "smart/RV20 Max Plus(EU)_1.0_1.3.0.json": "TPAP encryption",
-    "smart/S505D(US)_1.0_1.4.0.json": "TPAP encryption",
-}
+UNSUPPORTED_VERSIONS: dict[str, str] = {}
 
 
 SUPPORTED_FILENAME = "SUPPORTED.md"
