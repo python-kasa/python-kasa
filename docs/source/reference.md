@@ -75,7 +75,7 @@
 ```{eval-rst}
 .. automodule:: kasa.interfaces
     :members:
-    :inherited-members:
+    :inherited-members: int
     :undoc-members:
 ```
 
