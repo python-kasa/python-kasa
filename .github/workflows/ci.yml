@@ -90,3 +90,5 @@ jobs:
         uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          # pytest-cov already writes coverage.xml, so skip the CLI's report plugins
+          plugins: noop
