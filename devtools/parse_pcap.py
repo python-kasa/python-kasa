@@ -23,8 +23,12 @@ def read_payloads_from_file(file):
         ip = eth.ip
         if ip.p == 6:
             transport = ip.tcp
-        elif ip == 17:
+            # TCP payloads start with a 4-byte length header
+            payload_start = 4
+        elif ip.p == 17:
             transport = ip.udp
+            # UDP discovery datagrams have no length header
+            payload_start = 0
         else:
             continue
 
@@ -34,7 +38,7 @@ def read_payloads_from_file(file):
         data = transport.data
 
         try:
-            decrypted = XorEncryption.decrypt(data[4:])
+            decrypted = XorEncryption.decrypt(data[payload_start:])
         except Exception as ex:
             echo(f"[red]Unable to decrypt the data, ignoring: {ex}[/red]")
             continue
