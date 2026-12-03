@@ -131,12 +131,8 @@ class IotDevice(Device):
         When initialized using discovery or using a subclass,
         you can check the type of the device:
 
-        >>> dev.is_bulb
-        False
-        >>> dev.is_strip
-        False
-        >>> dev.is_plug
-        True
+        >>> dev.device_type
+        <DeviceType.Plug: 'plug'>
 
         You can also get the hardware and software as a dict,
         or access the full device response:
@@ -165,17 +161,18 @@ class IotDevice(Device):
 
         >>> dev.has_emeter
         True
-        >>> dev.emeter_realtime
+        >>> energy = dev.modules[Module.Energy]
+        >>> energy.status
         <EmeterStatus power=0.928511 voltage=231.067823 current=0.014937 total=55.139>
-        >>> dev.emeter_today
-        >>> dev.emeter_this_month
+        >>> energy.consumption_today
+        >>> energy.consumption_this_month
 
         You can also query the historical data (note that these needs to be awaited),
         keyed with month/day:
 
-        >>> asyncio.run(dev.get_emeter_monthly(year=2016))
+        >>> asyncio.run(energy.get_monthly_stats(year=2016))
         {11: 1.089, 12: 1.582}
-        >>> asyncio.run(dev.get_emeter_daily(year=2016, month=11))
+        >>> asyncio.run(energy.get_daily_stats(year=2016, month=11))
         {24: 0.026, 25: 0.109}
 
     """

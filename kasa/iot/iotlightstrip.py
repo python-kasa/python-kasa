@@ -32,9 +32,8 @@ class IotLightStrip(IotBulb):
 
         Currently active effect:
 
-        >>> strip.effect
-        {'brightness': 100, 'custom': 0, 'enable': 0,
-        'id': 'bCTItKETDFfrKANolgldxfgOakaarARs', 'name': 'Flicker'}
+        >>> strip.modules[Module.LightEffect].effect
+        'Off'
 
     .. note::
         The device supports some features that are not currently implemented,
