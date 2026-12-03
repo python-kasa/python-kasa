@@ -6,7 +6,7 @@ on:
     types: [published]
 
 env:
-  PYTHON_VERSION: 3.13
+  PYTHON_VERSION: 3.15
 
 jobs:
   build-n-publish:
