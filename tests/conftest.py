@@ -145,8 +145,12 @@ def dummy_protocol():
         yield protocol
 
 
-def pytest_configure() -> None:
+def pytest_configure(config: pytest.Config) -> None:
     pytest.fixtures_missing_methods = {}  # type: ignore[attr-defined]
+    if not config.pluginmanager.hasplugin("xdist"):
+        config.addinivalue_line(
+            "markers", "xdist_group(name): run the group on one pytest-xdist worker"
+        )
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
@@ -164,7 +168,12 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     )
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
+def pytest_addoption(
+    parser: pytest.Parser, pluginmanager: pytest.PytestPluginManager
+) -> None:
+    if not pluginmanager.hasplugin("xdist"):
+        # addopts passes --dist=loadgroup, so accept it without pytest-xdist
+        parser.addoption("--dist", default="no", help="ignored without pytest-xdist")
     parser.addoption(
         "--ip", action="store", default=None, help="run against device on given ip"
     )
