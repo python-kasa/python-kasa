@@ -119,6 +119,7 @@ from kasa.deviceconfig import (
     DeviceConfig,
     DeviceConnectionParameters,
     DeviceEncryptionType,
+    TpapParameters,
 )
 from kasa.exceptions import (
     SMART_AUTHENTICATION_ERRORS,
@@ -861,6 +862,14 @@ class Discover:
             # reports as sym_schm AES.
             encrypt_type = DeviceEncryptionType.Aes.value
 
+        tpap = None
+        if discovery_result.tpap is not None:
+            # A tpap object means TPAP, for every family; cameras still
+            # advertise AES in encrypt_type. It only counts in a reply that
+            # has mgt_encrypt_schm, checked above.
+            encrypt_type = DeviceEncryptionType.Tpap.value
+            tpap = Discover._get_tpap_parameters(discovery_result)
+
         if not encrypt_type:
             raise UnsupportedDeviceError(
                 f"Unsupported device {discovery_result.ip} of type {type_} "
@@ -884,6 +893,16 @@ class Discover:
             login_version=login_version,
             https=encrypt_schm.is_support_https,
             http_port=encrypt_schm.http_port,
+            tpap=tpap,
+        )
+
+    @staticmethod
+    def _get_tpap_parameters(discovery_result: DiscoveryResult) -> TpapParameters:
+        """Get the TPAP login from the discovery tpap object."""
+        return TpapParameters._from_tpap_object(
+            discovery_result.tpap or {},
+            mac=discovery_result.mac,
+            owner=discovery_result.owner or None,
         )
 
     @staticmethod
@@ -1016,6 +1035,8 @@ class DiscoveryResult(_DiscoveryBaseMixin):
     ip: str
     mac: str
     mgt_encrypt_schm: EncryptionScheme | None = None
+    # Kept as sent, Discover._get_tpap_parameters reads it leniently
+    tpap: dict | None = None
     device_name: str | None = None
     encrypt_info: EncryptionInfo | None = None
     encrypt_type: list[str] | None = None

@@ -9,7 +9,7 @@ import re
 import socket
 from asyncio import timeout as asyncio_timeout
 from collections import Counter
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import pytest  # type: ignore # https://github.com/pytest-dev/pytest/issues/3342
@@ -36,6 +36,7 @@ from kasa.deviceconfig import (
     DeviceConnectionParameters,
     DeviceEncryptionType,
     DeviceFamily,
+    TpapParameters,
 )
 from kasa.discover import (
     ConnectAttempt,
@@ -52,10 +53,13 @@ from kasa.exceptions import (
     UnsupportedEncryptionError,
 )
 from kasa.iot import IotDevice, IotPlug
-from kasa.protocols import BaseProtocol, SmartProtocol
+from kasa.protocols import BaseProtocol, SmartCamProtocol, SmartProtocol
 from kasa.smart import SmartDevice
+from kasa.smartcam import SmartCamDevice
+from kasa.transports import KlapTransportV2
 from kasa.transports.aestransport import AesEncyptionSession
 from kasa.transports.tpaptransport import (
+    TpapCameraTransport,
     TpapKasaTransport,
     TpapTransport,
     TpapVacuumTransport,
@@ -66,6 +70,7 @@ from .conftest import (
     bulb_iot,
     dimmer_iot,
     lightstrip_iot,
+    load_fixture,
     new_discovery,
     plug_iot,
     strip_iot,
@@ -188,6 +193,7 @@ async def test_discover_single(
         login_version=discovery_mock.login_version,
         https=discovery_mock.https,
         http_port=discovery_mock.http_port,
+        tpap=discovery_mock.tpap,
     )
     config = DeviceConfig(
         host=host,
@@ -285,6 +291,227 @@ async def test_discover_single_unsupported(
         UnsupportedDeviceError,
     ):
         await Discover.discover_single(host)
+
+
+def _p115_reply(*, tpap: dict | None, encrypt_type: str, preferred: bool) -> dict:
+    """P115(EU) fw 1.4.8 reply as posted on #1592, identifiers masked."""
+    result = {
+        **UNSUPPORTED["result"],
+        "device_type": "SMART.TAPOPLUG",
+        "device_model": "P115(EU)",
+        "mac": "60-15-6F-00-00-00",
+        "tpap_preferred": preferred,
+        "protocol_version": 1,
+        "mgt_encrypt_schm": {
+            "is_support_https": False,
+            "http_port": 80,
+            "encrypt_type": encrypt_type,
+            "lv": 2,
+        },
+    }
+    if tpap is not None:
+        result["tpap"] = tpap
+    return {"result": result, "error_code": 0}
+
+
+async def test_discover_tpap_object_routes_to_tpap() -> None:
+    """The tpap object gives TPAP (P115 fw 1.4.8, compatibility switch off)."""
+    info = _p115_reply(
+        tpap={"tls": 0, "dac": 0, "noc": 0, "pake": [2], "port": 80},
+        encrypt_type="TPAP",
+        preferred=True,
+    )
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+
+    assert isinstance(dev, SmartDevice)
+    assert type(dev.protocol._transport) is TpapTransport
+    assert dev.config.connection_type == DeviceConnectionParameters(
+        device_family=DeviceFamily.SmartTapoPlug,
+        encryption_type=DeviceEncryptionType.Tpap,
+        login_version=2,
+        https=False,
+        http_port=80,
+        tpap=TpapParameters(
+            tls=0, port=80, pake=[2], mac="60-15-6F-00-00-00", owner="xx"
+        ),
+    )
+    await dev.disconnect()
+
+
+async def test_discover_without_tpap_object_ignores_tpap_preferred() -> None:
+    """With the compatibility switch on, the P115 announces KLAP and no object."""
+    info = _p115_reply(tpap=None, encrypt_type="KLAP", preferred=False)
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+
+    assert dev.config.connection_type.encryption_type is DeviceEncryptionType.Klap
+    assert isinstance(dev.protocol._transport, KlapTransportV2)
+    await dev.disconnect()
+
+
+async def test_discover_tpap_without_tpap_object_stays_on_tpap() -> None:
+    """encrypt_type TPAP alone keeps TPAP."""
+    info = _p115_reply(tpap=None, encrypt_type="TPAP", preferred=True)
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+
+    assert dev.config.connection_type.encryption_type is DeviceEncryptionType.Tpap
+    assert type(dev.protocol._transport) is TpapTransport
+    await dev.disconnect()
+
+
+def _c510w_reply() -> dict:
+    """C510W hw 2.0 fw 1.3.4 reply as posted on #1592, identifiers masked."""
+    return {
+        "result": {
+            "device_id": "REDACTED",
+            "device_name": "#MASKED_NAME#",
+            "device_type": "SMART.IPCAMERA",
+            "device_model": "C510W",
+            "ip": "127.0.0.1",
+            "mac": "00-00-00-00-00-00",
+            "hardware_version": "2.0",
+            "firmware_version": "1.3.4 Build 260523 Rel.33481n",
+            "factory_default": False,
+            "is_support_iot_cloud": True,
+            "isResetWiFi": False,
+            "encrypt_type": ["4"],
+            "tpap": {"pake": [2], "tls": 1, "noc": 1, "port": 443},
+            "mgt_encrypt_schm": {"is_support_https": True},
+            "protocol_version": 1,
+            "sv": 1,
+            "encrypt_info": {"sym_schm": "AES", "key": "", "data": ""},
+        },
+        "error_code": 0,
+    }
+
+
+def _c101_reply() -> dict:
+    fixture = json.loads(load_fixture("smartcam", "C101(US)_5.0_1.4.3.json"))
+    return {"result": fixture["discovery_result"]["result"], "error_code": 0}
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        pytest.param(_c101_reply(), id="C101-fw-1.4.3"),
+        pytest.param(_c510w_reply(), id="C510W-fw-1.3.4"),
+    ],
+)
+async def test_discover_camera_with_tpap_object_ignores_aes(info: dict) -> None:
+    """Cameras advertise AES next to the tpap object; the tpap object wins."""
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+
+    assert isinstance(dev, SmartCamDevice)
+    assert isinstance(dev.protocol, SmartCamProtocol)
+    assert type(dev.protocol._transport) is TpapCameraTransport
+    ctype = dev.config.connection_type
+    assert ctype.encryption_type is DeviceEncryptionType.Tpap
+    assert ctype.https is True
+    assert ctype.tpap == TpapParameters(
+        tls=1, port=443, pake=[2], mac=info["result"]["mac"]
+    )
+    await dev.disconnect()
+
+
+async def test_discover_iot_device_with_tpap() -> None:
+    """KL420L5 fw 1.4.2 announces TPAP and gets the IOT protocol over TPAP."""
+    info = {
+        "result": {
+            **UNSUPPORTED["result"],
+            "device_type": "IOT.SMARTBULB",
+            "device_model": "KL420L5(US)",
+            "tpap_preferred": True,
+            "tpap": {"tls": 0, "dac": 1, "noc": 1, "pake": [2], "port": 80},
+            "mgt_encrypt_schm": {
+                "is_support_https": False,
+                "encrypt_type": "TPAP",
+                "http_port": 80,
+                "lv": 2,
+            },
+        },
+        "error_code": 0,
+    }
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+    # Discovery only has the family; connect() picks the class from sysinfo
+    assert isinstance(dev, IotDevice)
+    assert isinstance(dev.protocol, IotProtocol)
+    assert type(dev.protocol._transport) is TpapKasaTransport
+    assert dev.config.connection_type.tpap == TpapParameters(
+        tls=0, port=80, pake=[2], dac=True, mac="48-22xxx", owner="xx"
+    )
+    await dev.disconnect()
+
+
+async def test_discover_tpap_object_with_unexpected_values() -> None:
+    """Values of the wrong type fall back to defaults, the device stays usable."""
+    info = _p115_reply(
+        tpap={"tls": "x", "port": [80], "pake": 2, "user_hash_type": None, "dac": 2},
+        encrypt_type="TPAP",
+        preferred=True,
+    )
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+
+    assert dev.config.connection_type.tpap == TpapParameters(
+        mac="60-15-6F-00-00-00", owner="xx"
+    )
+    await dev.disconnect()
+
+
+@pytest.mark.parametrize(
+    "tpap",
+    [
+        pytest.param([2], id="list"),
+        pytest.param("TPAP", id="string"),
+        pytest.param(True, id="true"),
+    ],
+)
+async def test_discover_tpap_that_is_not_an_object_is_unsupported(
+    mocker: MockerFixture, tpap: object
+) -> None:
+    """A tpap value that isn't an object can't be read, so the device is unsupported."""
+    info = _p115_reply(tpap=None, encrypt_type="TPAP", preferred=True)
+    info["result"]["tpap"] = tpap
+    mocker.patch("kasa.discover.json_loads", return_value=info)
+    on_unsupported = AsyncMock()
+    proto = _DiscoverProtocol(on_unsupported=on_unsupported)
+
+    proto.datagram_received(b"", ("127.0.0.1", Discover.DISCOVERY_PORT_2))
+    await asyncio.gather(*proto.callback_tasks)
+
+    assert not proto.discovered_devices
+    error = proto.unsupported_device_exceptions["127.0.0.1"]
+    assert "Unable to parse discovery from device" in str(error)
+    on_unsupported.assert_awaited_once_with(error)
+
+
+async def test_discover_stored_tpap_config_round_trips() -> None:
+    """HA stores the config and reconnects from it without rediscovering."""
+    info = _p115_reply(
+        tpap={"tls": 0, "dac": 1, "noc": 1, "pake": [2], "port": 80},
+        encrypt_type="TPAP",
+        preferred=True,
+    )
+    dev = Discover._get_device_instance(info, DeviceConfig("127.0.0.1"))
+    stored = dev.config.to_dict()
+
+    assert stored["connection_type"]["tpap"] == {
+        "tls": 0,
+        "port": 80,
+        "pake": [2],
+        "dac": True,
+        "mac": "60-15-6F-00-00-00",
+        "owner": "xx",
+    }
+    assert DeviceConfig.from_dict(stored) == dev.config
+    # Home Assistant stores the config with the credentials hash only
+    ha_stored = dev.config.to_dict_control_credentials(credentials_hash="hash")
+    assert ha_stored["connection_type"]["tpap"] == stored["connection_type"]["tpap"]
+    assert DeviceConfig.from_dict(ha_stored).connection_type == (
+        dev.config.connection_type
+    )
+    # Configs stored before the tpap field still load
+    del stored["connection_type"]["tpap"]
+    assert DeviceConfig.from_dict(stored).connection_type.tpap is None
+    await dev.disconnect()
 
 
 async def test_discover_single_no_response(mocker: MockerFixture) -> None:
@@ -708,7 +935,7 @@ async def test_discovery_decryption() -> None:
 
 
 async def test_discover_try_connect_all(discovery_mock, mocker: MockerFixture) -> None:
-    """Test that device update is called on main."""
+    """Probe fixture routes while excluding cameras that need TPAP metadata."""
     if "result" in discovery_mock.discovery_data:
         dev_class = get_device_class_from_family(
             discovery_mock.device_type, https=discovery_mock.https
@@ -719,6 +946,7 @@ async def test_discover_try_connect_all(discovery_mock, mocker: MockerFixture) -
             login_version=discovery_mock.login_version,
             https=discovery_mock.https,
             http_port=discovery_mock.http_port,
+            tpap=discovery_mock.tpap,
         )
         protocol = get_protocol(
             DeviceConfig(discovery_mock.ip, connection_type=cparams)
@@ -755,16 +983,20 @@ async def test_discover_try_connect_all(discovery_mock, mocker: MockerFixture) -
     mocker.patch("kasa.SmartProtocol.query", new=_query)
     mocker.patch.object(dev_class, "update", new=_update)
 
-    session = aiohttp.ClientSession()
-    dev = await Discover.try_connect_all(discovery_mock.ip, http_client=session)
+    async with aiohttp.ClientSession() as session:
+        dev = await Discover.try_connect_all(discovery_mock.ip, http_client=session)
 
-    assert dev
-    assert isinstance(dev, dev_class)
-    assert isinstance(dev.protocol, protocol_class)
-    assert isinstance(dev.protocol._transport, transport_class)
-    assert dev.config.uses_http is (transport_class != XorTransport)
-    if transport_class != XorTransport:
-        assert dev.protocol._transport._http_client.client == session
+        if transport_class is TpapCameraTransport and dev_class is SmartCamDevice:
+            assert dev is None
+            return
+
+        assert dev
+        assert isinstance(dev, dev_class)
+        assert isinstance(dev.protocol, protocol_class)
+        assert isinstance(dev.protocol._transport, transport_class)
+        assert dev.config.uses_http is (transport_class != XorTransport)
+        if transport_class != XorTransport:
+            assert dev.protocol._transport._http_client.client == session
 
 
 async def test_discovery_device_repr(discovery_mock, mocker: MockerFixture) -> None:

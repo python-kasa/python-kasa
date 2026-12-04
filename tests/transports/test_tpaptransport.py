@@ -2303,6 +2303,24 @@ async def test_dac(
     assert transport._encryption_session is not None
 
 
+async def test_dac_in_band(mocker: MockerFixture, dac_chain: DacChain) -> None:
+    # Read as no attestation, the default passcode would be encoded as
+    # extra_crypt says, which an attesting device refuses
+    device = MockTpapDevice(pake=[0], dac=True, dac_chain=dac_chain)
+    _patch(mocker, device)
+    verify_dac = mocker.spy(tpaptransport, "_verify_dac")
+    transport = _transport(tpap=None)
+
+    assert await transport.send(json_dumps(DUMMY_QUERY)) == DEVICE_RESPONSE
+
+    assert device.calls == Counter(discover=1, pake_register=1, pake_share=1, request=1)
+    assert device.params["pake_register"][0]["passcode_type"] == "default_userpw"
+    assert "dac_nonce" in device.params["pake_share"][0]
+    verify_dac.assert_called_once()
+    assert transport._tpap is not None
+    assert transport._tpap.dac is True
+
+
 @pytest.mark.parametrize(
     ("share", "trusted", "match"),
     [
