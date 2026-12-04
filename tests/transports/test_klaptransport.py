@@ -13,6 +13,7 @@ from contextlib import nullcontext as does_not_raise
 import aiohttp
 import pytest
 from cryptography.hazmat.primitives.ciphers import Cipher, modes
+from freezegun.api import FrozenDateTimeFactory
 from pytest_mock import MockerFixture
 from yarl import URL
 
@@ -843,7 +844,7 @@ def test_max_device_response_size_before_update(
 
 @ks200m_iot
 async def test_ks200m_update_split_klap(
-    dev: IotWallSwitch, mocker: MockerFixture
+    dev: IotWallSwitch, mocker: MockerFixture, freezer: FrozenDateTimeFactory
 ) -> None:
     """Check that a KS200M update over KLAP is split into smaller requests."""
     spy = mocker.spy(dev.protocol, "query")
@@ -852,6 +853,8 @@ async def test_ks200m_update_split_klap(
 
     mocker.patch.object(dev.config, "connection_type", KLAP_CONNECTION)
     spy.reset_mock()
+    # Let every module be due again, so the whole update is sent
+    freezer.tick(60)
     await dev.update()
 
     assert [sorted(call.args[0]) for call in spy.call_args_list] == [
