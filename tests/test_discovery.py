@@ -815,15 +815,18 @@ async def test_connection_parameters_unsupported_encrypt_type():
         "mgt_encrypt_schm": {
             "is_support_https": True,
             "http_port": 4433,
-            "encrypt_type": "TPAP",
+            "encrypt_type": "FOO",
             "lv": 2,
         },
     }
     with pytest.raises(
         UnsupportedEncryptionError,
-        match=r"encryption type TPAP, enabling third-party compatibility",
+        match=(
+            r"^Device 127\.0\.0\.123 \(SMART\.TAPOROBOVAC\) uses unsupported "
+            r"encryption type FOO, enabling third-party compatibility"
+        ),
     ) as exc_info:
         Discover._get_connection_parameters(DiscoveryResult.from_dict(result))
     assert exc_info.value.host == "127.0.0.123"
     assert exc_info.value.discovery_result
-    assert exc_info.value.encryption_type == "TPAP"
+    assert exc_info.value.encryption_type == "FOO"
