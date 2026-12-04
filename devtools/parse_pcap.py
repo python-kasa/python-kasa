@@ -4,7 +4,7 @@ import json
 from collections import Counter, defaultdict
 from pprint import pformat as pf
 
-import click
+import asyncclick as click
 import dpkt
 from dpkt.ethernet import ETH_TYPE_IP, Ethernet
 
