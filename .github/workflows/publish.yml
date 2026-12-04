@@ -21,7 +21,7 @@ jobs:
 
     - name: Setup uv
       id: setup-uv
-      uses: astral-sh/setup-uv@v10.3.2
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         version-file: uv.lock
         python-version: ${{ env.PYTHON_VERSION }}
