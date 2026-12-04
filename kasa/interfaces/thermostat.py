@@ -47,7 +47,7 @@ class Thermostat(Module, ABC):
     async def set_target_temperature(
         self, target: float
     ) -> Annotated[dict, FeatureAttribute()]:
-        """Set target temperature."""
+        """Set target temperature without changing the thermostat state."""
 
     @property
     @abstractmethod
