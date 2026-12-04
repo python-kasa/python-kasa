@@ -8,6 +8,7 @@ import logging
 import re
 import socket
 from asyncio import timeout as asyncio_timeout
+from collections import Counter
 from unittest.mock import MagicMock
 
 import aiohttp
@@ -23,6 +24,7 @@ from kasa import (
     Discover,
     IotProtocol,
     KasaException,
+    device_factory,
 )
 from kasa.device_factory import (
     get_device_class_from_family,
@@ -36,6 +38,7 @@ from kasa.deviceconfig import (
     DeviceFamily,
 )
 from kasa.discover import (
+    ConnectAttempt,
     DiscoveryResult,
     _AesDiscoveryQuery,
     _DiscoverProtocol,
@@ -43,11 +46,20 @@ from kasa.discover import (
 )
 from kasa.exceptions import (
     AuthenticationError,
+    DeviceError,
+    SmartErrorCode,
     UnsupportedDeviceError,
     UnsupportedEncryptionError,
 )
 from kasa.iot import IotDevice, IotPlug
+from kasa.protocols import BaseProtocol, SmartProtocol
+from kasa.smart import SmartDevice
 from kasa.transports.aestransport import AesEncyptionSession
+from kasa.transports.tpaptransport import (
+    TpapKasaTransport,
+    TpapTransport,
+    TpapVacuumTransport,
+)
 from kasa.transports.xortransport import XorEncryption, XorTransport
 
 from .conftest import (
@@ -59,6 +71,7 @@ from .conftest import (
     strip_iot,
     wallswitch_iot,
 )
+from .transports.test_tpaptransport import CREDENTIALS, DUMMY_QUERY, MockTpapDevice
 
 # A physical device has to respond to discovery for the tests to work.
 pytestmark = [pytest.mark.requires_dummy]
@@ -802,6 +815,158 @@ async def test_connection_parameters_from_encrypt_type_list_only():
     result["encrypt_type"] = ["9"]
     with pytest.raises(UnsupportedDeviceError, match="no encryption type"):
         Discover._get_connection_parameters(DiscoveryResult.from_dict(result))
+
+
+@pytest.mark.parametrize("metadata_available", [True, False])
+async def test_try_connect_all_tpap_uses_http_metadata(
+    mocker: MockerFixture, metadata_available: bool
+) -> None:
+    """Exercise discovery through the real transport with and without metadata."""
+    device = MockTpapDevice(
+        replies=None
+        if metadata_available
+        else {"discover": {"error_code": 0, "result": {}}}
+    )
+    mocker.patch.object(aiohttp.ClientSession, "post", side_effect=device.post)
+    protocol_factory = mocker.patch("kasa.discover.get_protocol", wraps=get_protocol)
+    discover = mocker.patch.object(Discover, "discover")
+    discover_single = mocker.patch.object(Discover, "discover_single")
+    original_connect = device_factory._connect
+
+    async def connect(config, protocol):
+        ctype = config.connection_type
+        if (
+            ctype.encryption_type is DeviceEncryptionType.Tpap
+            and ctype.device_family is DeviceFamily.SmartTapoPlug
+        ):
+            return await original_connect(config, protocol)
+        raise KasaException("not this one")
+
+    async def update(self):
+        await self.protocol.query(DUMMY_QUERY)
+
+    mocker.patch.object(device_factory, "_connect", connect)
+    mocker.patch.object(SmartDevice, "update", update)
+    on_attempt = MagicMock()
+
+    dev = await Discover.try_connect_all(
+        "127.0.0.1", credentials=CREDENTIALS, on_attempt=on_attempt
+    )
+    if metadata_available:
+        assert isinstance(dev, SmartDevice)
+        assert type(dev.protocol._transport) is TpapTransport
+        assert dev.config.connection_type.tpap is None
+        assert device.calls == Counter(
+            discover=1, pake_register=1, pake_share=1, request=1
+        )
+        on_attempt.assert_called_with(
+            ConnectAttempt(SmartProtocol, TpapTransport, SmartDevice, False), True
+        )
+    else:
+        assert dev is None
+        assert device.calls == Counter(discover=1)
+
+    assert all(
+        config.connection_type.device_family
+        not in {DeviceFamily.SmartIpCamera, DeviceFamily.IotIpCamera}
+        for (config,), _ in protocol_factory.call_args_list
+        if config.connection_type.encryption_type is DeviceEncryptionType.Tpap
+    )
+    discover.assert_not_called()
+    discover_single.assert_not_called()
+
+
+_TPAP_CANDIDATES = [
+    ConnectAttempt(SmartProtocol, TpapTransport, SmartDevice, False),
+    ConnectAttempt(SmartProtocol, TpapVacuumTransport, SmartDevice, True),
+    ConnectAttempt(IotProtocol, TpapKasaTransport, IotPlug, False),
+]
+
+
+@pytest.mark.parametrize(
+    ("error", "stop"),
+    [
+        pytest.param(
+            AuthenticationError("refused", error_code=SmartErrorCode.STAT_ACCESS_ERROR),
+            True,
+            id="refused",
+        ),
+        pytest.param(
+            DeviceError("locked", error_code=SmartErrorCode.DEVICE_BLOCKED),
+            True,
+            id="locked",
+        ),
+        pytest.param(
+            AuthenticationError("login failed", error_code=SmartErrorCode.LOGIN_ERROR),
+            True,
+            id="login-failed",
+        ),
+        pytest.param(KasaException("not this one"), False, id="other"),
+        pytest.param(
+            DeviceError("expired", error_code=SmartErrorCode.SESSION_EXPIRED),
+            False,
+            id="device-error",
+        ),
+        pytest.param(
+            AuthenticationError("no credentials to log in with"),
+            False,
+            id="refused-locally",
+        ),
+    ],
+)
+async def test_try_connect_all_tpap_refusal(
+    mocker: MockerFixture, error: KasaException, stop: bool
+) -> None:
+    """Stop probing TPAP after a refusal or lockout reported by a device."""
+    created: list[tuple[BaseProtocol, MagicMock]] = []
+
+    def create_protocol(config, *, strict=False):
+        protocol = get_protocol(config, strict=strict)
+        if protocol is not None:
+            created.append((protocol, mocker.spy(protocol, "close")))
+        return protocol
+
+    async def connect(config, protocol):
+        if config.connection_type.encryption_type is DeviceEncryptionType.Tpap:
+            raise error
+        raise KasaException("not this one")
+
+    mocker.patch("kasa.discover.get_protocol", side_effect=create_protocol)
+    mocker.patch.object(device_factory, "_connect", connect)
+    on_attempt = MagicMock()
+    assert (
+        await Discover.try_connect_all(
+            "127.0.0.1", credentials=CREDENTIALS, on_attempt=on_attempt
+        )
+        is None
+    )
+
+    # One callback per attempt; TPAP goes last and stops after a refusal
+    attempts = [attempt for (attempt, success), _ in on_attempt.call_args_list]
+    assert not any(success for (_, success), _ in on_attempt.call_args_list)
+    tpap_attempts = [attempt for attempt in attempts if attempt in _TPAP_CANDIDATES]
+    assert attempts[len(attempts) - len(tpap_attempts) :] == tpap_attempts
+    if stop:
+        assert len(tpap_attempts) == 1
+    else:
+        assert Counter(tpap_attempts) == Counter(_TPAP_CANDIDATES)
+
+    # Every candidate is closed once, including TPAP ones skipped after a refusal
+    closed = [protocol for protocol, close in created if close.await_count]
+    assert all(close.await_count <= 1 for _, close in created)
+    assert len(closed) == len(attempts) + len(_TPAP_CANDIDATES) - len(tpap_attempts)
+    assert Counter(
+        (
+            type(protocol),
+            type(protocol._transport),
+            protocol.config.connection_type.https,
+        )
+        for protocol in closed
+        if protocol.config.connection_type.encryption_type is DeviceEncryptionType.Tpap
+    ) == Counter(
+        (candidate.protocol, candidate.transport, candidate.https)
+        for candidate in _TPAP_CANDIDATES
+    )
 
 
 async def test_connection_parameters_unsupported_encrypt_type():
