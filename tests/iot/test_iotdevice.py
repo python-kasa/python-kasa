@@ -1,9 +1,11 @@
 """Module for common iotdevice tests."""
 
 import re
+import time
 from datetime import datetime
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from pytest_mock import MockerFixture
 from voluptuous import (
     REMOVE_EXTRA,
@@ -376,3 +378,79 @@ async def test_other_errors_propagate(mocker: MockerFixture) -> None:
 
     with pytest.raises(AuthenticationError):
         await dev.supports_module(Module.IotHomeKit)
+
+
+@device_iot
+async def test_update_module_update_delays(
+    dev: IotDevice, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test that modules with a minimum update interval are queried that often."""
+    await dev.update()
+    devices = [dev, *dev.children]
+    first_update_time = time.monotonic()
+
+    # Modules missing from a fixture have no data to keep, so they are always queried
+    def with_data(device):
+        return [
+            module
+            for module in device.modules.values()
+            if module.is_supported and module._module in device._last_update
+        ]
+
+    for device in devices:
+        for module in with_data(device):
+            assert module._last_update_time == first_update_time
+
+    seconds = 0
+    tick = 30
+    while seconds <= 180:
+        seconds += tick
+        freezer.tick(tick)
+
+        now = time.monotonic()
+        await dev.update()
+        for device in devices:
+            for module in with_data(device):
+                mod_delay = module.MINIMUM_UPDATE_INTERVAL_SECS
+                expected_update_time = (
+                    now if mod_delay == 0 else now - (seconds % mod_delay)
+                )
+                assert module._last_update_time == expected_update_time, (
+                    f"Expected update time {expected_update_time} after {seconds} "
+                    f"seconds for {module} with delay {mod_delay}, "
+                    f"got {module._last_update_time}"
+                )
+
+
+@device_iot
+async def test_update_skips_recently_updated_modules(
+    dev: IotDevice, mocker: MockerFixture, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test that an update leaves out the modules updated recently, keeping their data."""
+    await dev.update()
+    slow = [
+        module
+        for device in [dev, *dev.children]
+        for module in device.modules.values()
+        if module.MINIMUM_UPDATE_INTERVAL_SECS
+        and module.is_supported
+        and module._module in device._last_update
+    ]
+    if not slow:
+        pytest.skip("Device has no modules with a minimum update interval")
+    data_before = {module: module.data for module in slow}
+
+    query = mocker.spy(dev.protocol, "query")
+    freezer.tick(1)
+    await dev.update()
+    sent = {key for call in query.call_args_list for key in call.args[0]}
+    for module in slow:
+        assert not (set(module.query()) - {"context"}) & sent, module
+        assert module.data == data_before[module]
+
+    query.reset_mock()
+    freezer.tick(60)
+    await dev.update()
+    sent = {key for call in query.call_args_list for key in call.args[0]}
+    for module in slow:
+        assert set(module.query()) - {"context"} <= sent, module
