@@ -339,6 +339,24 @@ class AesTransport(BaseTransport):
         if TYPE_CHECKING:
             resp_dict = cast(dict[str, Any], resp_dict)
 
+        if (
+            resp_dict.get("error_code")
+            == SmartErrorCode.TRANSPORT_UNKNOWN_CREDENTIALS_ERROR.value
+        ):
+            # The handshake carries only our public key, so this refusal is not
+            # about the credentials. Some firmware (e.g. HS200 1.4.0 with
+            # third-party compatibility on) announces AES but only serves TPAP.
+            self._state = TransportState.HANDSHAKE_REQUIRED
+            error_code = SmartErrorCode.TRANSPORT_UNKNOWN_CREDENTIALS_ERROR
+            raise AuthenticationError(
+                f"Unable to complete handshake: {self._host}: "
+                f"{error_code.name}({error_code.value}). The device refused the "
+                "AES key exchange before any credentials were sent, so "
+                "re-entering them will not help. The firmware may announce AES "
+                "but accept only the TPAP login",
+                error_code=error_code,
+            )
+
         self._handle_response_error_code(resp_dict, "Unable to complete handshake")
 
         handshake_key = resp_dict["result"]["key"]
