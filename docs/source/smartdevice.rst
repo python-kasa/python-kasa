@@ -79,7 +79,7 @@ Energy Consumption
 
 The availability of energy consumption sensors depend on the device.
 While most of the bulbs support it, only specific switches (e.g., HS110) or strips (e.g., HS300) support it.
-You can use :attr:`~SmartDevice.has_emeter` to check for the availability.
+You can check for ``Module.Energy in device.modules`` to see if it's available.
 
 
 Usage statistics

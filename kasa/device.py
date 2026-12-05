@@ -472,11 +472,6 @@ class Device(ABC):
 
     @property
     @abstractmethod
-    def has_emeter(self) -> bool:
-        """Return if the device has emeter."""
-
-    @property
-    @abstractmethod
     def on_since(self) -> datetime | None:
         """Return the time that the device was turned on or None if turned off.
 
@@ -551,7 +546,7 @@ class Device(ABC):
         return None
 
     def _get_deprecated_callable_attribute(self, name: str) -> Any | None:
-        vals: dict[str, tuple[ModuleName, Callable[[Any], Any], str]] = {
+        vals: dict[str, tuple[ModuleName | None, Callable[[Any], Any], str]] = {
             "is_dimmable": (
                 Module.Light,
                 lambda c: c.has_feature("brightness"),
@@ -577,11 +572,18 @@ class Device(ABC):
                 lambda c: Module.LightEffect in c._device.modules,
                 "Module.LightEffect in device.modules",
             ),
+            "has_emeter": (
+                None,
+                lambda d: Module.Energy in d.modules,
+                "Module.Energy in device.modules",
+            ),
         }
         if mod_call_msg := vals.get(name):
             mod, call, msg = mod_call_msg
             msg = f"{name} is deprecated, use: {msg} instead"
             warn(msg, DeprecationWarning, stacklevel=2)
+            if mod is None:
+                return call(self)
             if (module := self.modules.get(mod)) is None:
                 raise AttributeError(f"Device has no attribute {name!r}")
             return call(module)
