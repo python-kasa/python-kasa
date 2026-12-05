@@ -274,9 +274,6 @@ class SmartDevice(Device):
 
     async def update(self, update_children: bool = True) -> None:
         """Update the device."""
-        if self.credentials is None and self.credentials_hash is None:
-            raise AuthenticationError("Tapo plug requires authentication.")
-
         first_update = self._last_update_time is None
         now = time.monotonic()
         self._last_update_time = now
