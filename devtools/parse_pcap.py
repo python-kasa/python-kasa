@@ -12,7 +12,6 @@ from kasa.cli.main import echo
 from kasa.transports.xortransport import XorEncryption
 
 SEQ_MOD = 2**32
-# Larger lengths mean the stream is out of sync, not a real message
 MAX_MESSAGE_LENGTH = 2**20
 
 
@@ -43,7 +42,6 @@ def _parse_payload(data):
 def read_payloads_from_file(file):
     """Read the given pcap file and yield json payloads."""
     pcap = dpkt.pcap.Reader(file)
-    # TCP data of each connection direction, reassembled from its segments
     streams: dict[tuple, bytearray] = defaultdict(bytearray)
     next_seq: dict[tuple, int] = {}
     for _ts, pkt in pcap:
@@ -52,8 +50,7 @@ def read_payloads_from_file(file):
             continue
 
         ip = eth.data
-        # Follow-up IP fragments have no TCP or UDP header, so dpkt leaves
-        # their payload unparsed
+        # Follow-up IP fragments have no TCP or UDP header
         if not isinstance(ip, dpkt.ip.IP) or not isinstance(
             ip.data, (dpkt.tcp.TCP, dpkt.udp.UDP)
         ):
@@ -64,7 +61,7 @@ def read_payloads_from_file(file):
             continue
 
         if isinstance(transport, dpkt.udp.UDP):
-            # Each UDP discovery datagram is one message without a length header
+            # UDP datagrams have no length header
             yield from _parse_payload(transport.data)
             continue
 
@@ -76,10 +73,10 @@ def read_payloads_from_file(file):
         stream = streams[flow]
         if flow in next_seq:
             ahead = (transport.seq - next_seq[flow]) % SEQ_MOD
-            if ahead >= SEQ_MOD // 2:  # starts before the data we already have
+            if ahead >= SEQ_MOD // 2:
                 already_seen = SEQ_MOD - ahead
                 if already_seen >= len(data):
-                    continue  # a retransmission
+                    continue
                 data = data[already_seen:]
             elif ahead:
                 echo("[red]TCP data missing from the capture, skipping it[/red]")
@@ -87,7 +84,6 @@ def read_payloads_from_file(file):
         next_seq[flow] = (transport.seq + len(transport.data)) % SEQ_MOD
         stream += data
 
-        # Each TCP message starts with a 4-byte length header
         while len(stream) >= 4:
             length = int.from_bytes(stream[:4], "big")
             if length > MAX_MESSAGE_LENGTH:
@@ -95,7 +91,7 @@ def read_payloads_from_file(file):
                 stream.clear()
                 break
             if len(stream) < 4 + length:
-                break  # wait for the rest of the message
+                break
             message = bytes(stream[4 : 4 + length])
             del stream[: 4 + length]
             yield from _parse_payload(message)
