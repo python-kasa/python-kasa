@@ -30,11 +30,17 @@ class IotLightStrip(IotBulb):
         >>> strip.length
         16
 
-        Currently active effect:
+        Currently active effect, its brightness and the available effects:
 
-        >>> strip.effect
-        {'brightness': 100, 'custom': 0, 'enable': 0,
-        'id': 'bCTItKETDFfrKANolgldxfgOakaarARs', 'name': 'Flicker'}
+        >>> light_effect = strip.modules[Module.LightEffect]
+        >>> light_effect.effect
+        'Off'
+        >>> light_effect.brightness
+        100
+        >>> light_effect.effect_list
+        ['Off', 'Aurora', 'Bubbling Cauldron', 'Candy Cane', 'Christmas',
+         'Flicker', 'Hanukkah', 'Haunted Mansion', 'Icicle', 'Lightning',
+         'Ocean', 'Rainbow', 'Raindrop', 'Spring', 'Valentines']
 
     .. note::
         The device supports some features that are not currently implemented,

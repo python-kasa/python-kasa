@@ -37,9 +37,10 @@ class IotPlug(IotDevice):
 
         Setting the LED state:
 
-        >>> asyncio.run(plug.set_led(True))
+        >>> led = plug.modules[Module.Led]
+        >>> asyncio.run(led.set_led(True))
         >>> asyncio.run(plug.update())
-        >>> plug.led
+        >>> led.led
         True
 
     For more examples, see the :class:`Device` class.
