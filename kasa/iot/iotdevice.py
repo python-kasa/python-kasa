@@ -241,13 +241,6 @@ class IotDevice(Device):
 
         return request
 
-    def _verify_emeter(self) -> None:
-        """Raise an exception if there is no emeter."""
-        if not self._has_emeter:
-            raise KasaException("Device has no emeter")
-        if self.emeter_type not in self._last_update:
-            raise KasaException("update() required prior accessing emeter")
-
     async def _query_helper(
         self,
         target: str,
@@ -294,12 +287,6 @@ class IotDevice(Device):
         """Return a set of features that the device supports."""
         return self._features
 
-    @property  # type: ignore
-    @requires_update
-    def _has_emeter(self) -> bool:
-        """Return True if device has an energy meter."""
-        return "ENE" in self._legacy_features
-
     async def get_sys_info(self) -> dict[str, Any]:
         """Retrieve system information."""
         return await self._query_helper("system", "get_sysinfo")
@@ -335,7 +322,7 @@ class IotDevice(Device):
 
     async def _initialize_modules(self) -> None:
         """Initialize modules not added in init."""
-        if self._has_emeter:
+        if "ENE" in self._legacy_features:
             _LOGGER.debug(
                 "The device has emeter, querying its information along sysinfo"
             )
