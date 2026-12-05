@@ -59,7 +59,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      # Upload coverage to Codecov with OIDC
       id-token: write
     strategy:
       matrix:
@@ -93,7 +92,5 @@ jobs:
         id: upload-code-coverage-to-codecov
         uses: codecov/codecov-action@v7.1.1
         with:
-          # Pull requests from forks get no OIDC token, so they upload without one
-          use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
-          # pytest-cov already writes coverage.xml, so skip the CLI's report plugins
+          use_oidc: true
           plugins: noop
