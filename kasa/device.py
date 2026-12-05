@@ -446,7 +446,15 @@ class Device(ABC):
     @property
     @abstractmethod
     def device_id(self) -> str:
-        """Return the device id."""
+        """Return a unique identifier for the device.
+
+        The identifier is unique across all devices supported by the library,
+        but it is not necessarily the id reported by the device itself.
+        For example, iot devices use their MAC address, and iot strip sockets
+        combine the MAC address with the socket's child id.
+        The id reported by the device, if any, is available in
+        :attr:`~kasa.Device.sys_info`.
+        """
 
     @property
     @abstractmethod
