@@ -57,6 +57,9 @@ jobs:
     needs: lint
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       matrix:
         python-version: [3.11, 3.12, 3.13, 3.14, 3.15]
@@ -89,4 +92,5 @@ jobs:
         id: upload-code-coverage-to-codecov
         uses: codecov/codecov-action@v7.1.1
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: true
+          plugins: noop
