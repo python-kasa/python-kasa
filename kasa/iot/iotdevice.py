@@ -159,7 +159,7 @@ class IotDevice(Device):
         Some devices provide energy consumption meter,
         and regular update will already fetch some information:
 
-        >>> dev.has_emeter
+        >>> Module.Energy in dev.modules
         True
         >>> energy = dev.modules[Module.Energy]
         >>> energy.status
