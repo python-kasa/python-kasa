@@ -51,18 +51,19 @@ def read_payloads_from_file(file):
         if eth.type != ETH_TYPE_IP:
             continue
 
-        ip = eth.ip
-        if ip.p == 6:
-            transport = ip.tcp
-        elif ip.p == 17:
-            transport = ip.udp
-        else:
+        ip = eth.data
+        # Follow-up IP fragments have no TCP or UDP header, so dpkt leaves
+        # their payload unparsed
+        if not isinstance(ip, dpkt.ip.IP) or not isinstance(
+            ip.data, (dpkt.tcp.TCP, dpkt.udp.UDP)
+        ):
             continue
+        transport = ip.data
 
         if transport.sport != 9999 and transport.dport != 9999:
             continue
 
-        if ip.p == 17:
+        if isinstance(transport, dpkt.udp.UDP):
             # Each UDP discovery datagram is one message without a length header
             yield from _parse_payload(transport.data)
             continue
