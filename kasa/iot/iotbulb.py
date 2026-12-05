@@ -527,7 +527,7 @@ class IotBulb(IotDevice):
 
     @property  # type: ignore
     @requires_update
-    def has_emeter(self) -> bool:
+    def _has_emeter(self) -> bool:
         """Return that the bulb has an emeter."""
         return True
 

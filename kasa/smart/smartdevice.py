@@ -713,11 +713,6 @@ class SmartDevice(Device):
         return ssid
 
     @property
-    def has_emeter(self) -> bool:
-        """Return if the device has emeter."""
-        return Module.Energy in self.modules
-
-    @property
     def is_on(self) -> bool:
         """Return true if the device is on."""
         return bool(self._info.get("device_on"))
