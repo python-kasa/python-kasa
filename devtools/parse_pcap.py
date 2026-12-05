@@ -11,49 +11,93 @@ from dpkt.ethernet import ETH_TYPE_IP, Ethernet
 from kasa.cli.main import echo
 from kasa.transports.xortransport import XorEncryption
 
+SEQ_MOD = 2**32
+MAX_MESSAGE_LENGTH = 2**20
+
+
+def _parse_payload(data):
+    """Decrypt one message and yield its json payload."""
+    try:
+        decrypted = XorEncryption.decrypt(data)
+    except Exception as ex:
+        echo(f"[red]Unable to decrypt the data, ignoring: {ex}[/red]")
+        return
+
+    if not decrypted:  # skip empty payloads
+        return
+
+    try:
+        json_payload = json.loads(decrypted)
+    except Exception as ex:
+        echo(f"[red]Unable to parse payload '{decrypted}', ignoring: {ex}[/red]")
+        return
+
+    if not json_payload:  # ignore empty payloads
+        echo("[red]Got empty payload, ignoring[/red]")
+        return
+
+    yield json_payload
+
 
 def read_payloads_from_file(file):
     """Read the given pcap file and yield json payloads."""
     pcap = dpkt.pcap.Reader(file)
+    streams: dict[tuple, bytearray] = defaultdict(bytearray)
+    next_seq: dict[tuple, int] = {}
     for _ts, pkt in pcap:
         eth = Ethernet(pkt)
         if eth.type != ETH_TYPE_IP:
             continue
 
-        ip = eth.ip
-        if ip.p == 6:
-            transport = ip.tcp
-        elif ip == 17:
-            transport = ip.udp
-        else:
+        ip = eth.data
+        # Follow-up IP fragments have no TCP or UDP header
+        if not isinstance(ip, dpkt.ip.IP) or not isinstance(
+            ip.data, (dpkt.tcp.TCP, dpkt.udp.UDP)
+        ):
             continue
+        transport = ip.data
 
         if transport.sport != 9999 and transport.dport != 9999:
             continue
 
+        if isinstance(transport, dpkt.udp.UDP):
+            # UDP datagrams have no length header
+            yield from _parse_payload(transport.data)
+            continue
+
         data = transport.data
-
-        try:
-            decrypted = XorEncryption.decrypt(data[4:])
-        except Exception as ex:
-            echo(f"[red]Unable to decrypt the data, ignoring: {ex}[/red]")
+        if not data:
             continue
 
-        if not decrypted:  # skip empty payloads
-            continue
+        flow = (ip.src, transport.sport, ip.dst, transport.dport)
+        stream = streams[flow]
+        if flow in next_seq:
+            ahead = (transport.seq - next_seq[flow]) % SEQ_MOD
+            if ahead >= SEQ_MOD // 2:
+                already_seen = SEQ_MOD - ahead
+                if already_seen >= len(data):
+                    continue
+                data = data[already_seen:]
+            elif ahead:
+                echo("[red]TCP data missing from the capture, skipping it[/red]")
+                stream.clear()
+        next_seq[flow] = (transport.seq + len(transport.data)) % SEQ_MOD
+        stream += data
 
-        try:
-            json_payload = json.loads(decrypted)
-        except Exception as ex:
-            # this can happen when the response is split into multiple tcp segments
-            echo(f"[red]Unable to parse payload '{decrypted}', ignoring: {ex}[/red]")
-            continue
+        while len(stream) >= 4:
+            length = int.from_bytes(stream[:4], "big")
+            if length > MAX_MESSAGE_LENGTH:
+                echo("[red]Lost track of the TCP messages, skipping data[/red]")
+                stream.clear()
+                break
+            if len(stream) < 4 + length:
+                break
+            message = bytes(stream[4 : 4 + length])
+            del stream[: 4 + length]
+            yield from _parse_payload(message)
 
-        if not json_payload:  # ignore empty payloads
-            echo("[red]Got empty payload, ignoring[/red]")
-            continue
-
-        yield json_payload
+    if any(streams.values()):
+        echo("[red]The capture ends inside a TCP message, ignoring it[/red]")
 
 
 @click.command()
