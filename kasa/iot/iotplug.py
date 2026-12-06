@@ -28,6 +28,7 @@ class IotPlug(IotDevice):
     Errors reported by the device are raised as :class:`KasaException`\s,
     and should be handled by the user of the library.
 
+    Examples:
     >>> import asyncio
     >>> plug = IotPlug("127.0.0.1")
     >>> asyncio.run(plug.update())

@@ -64,6 +64,7 @@ class IotStrip(IotDevice):
     Errors reported by the device are raised as :class:`KasaException`\s,
     and should be handled by the user of the library.
 
+    Examples:
     >>> import asyncio
     >>> strip = IotStrip("127.0.0.1")
     >>> asyncio.run(strip.update())

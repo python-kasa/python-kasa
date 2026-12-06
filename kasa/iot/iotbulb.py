@@ -115,6 +115,7 @@ class IotBulb(IotDevice):
     :class:`KasaException <kasa.exceptions.KasaException>`,
     and should be handled by the user of the library.
 
+    Examples:
     >>> import asyncio
     >>> bulb = IotBulb("127.0.0.1")
     >>> asyncio.run(bulb.update())

@@ -18,6 +18,7 @@ class IotLightStrip(IotBulb):
     and expose some extra information (such as length and active effect).
     This class extends :class:`IotBulb` interface.
 
+    Examples:
     >>> import asyncio
     >>> strip = IotLightStrip("127.0.0.1")
     >>> asyncio.run(strip.update())

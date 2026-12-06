@@ -102,6 +102,7 @@ class IotDevice(Device):
     :class:`KasaException <kasa.exceptions.KasaException>`,
     and should be handled by the user of the library.
 
+    Examples:
     >>> import asyncio
     >>> dev = IotDevice("127.0.0.1")
     >>> asyncio.run(dev.update())

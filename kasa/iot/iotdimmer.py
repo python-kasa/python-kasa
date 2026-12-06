@@ -53,6 +53,7 @@ class IotDimmer(IotPlug):
     Errors reported by the device are raised as :class:`KasaException`\s,
     and should be handled by the user of the library.
 
+    Examples:
     >>> import asyncio
     >>> dimmer = IotDimmer("192.168.1.105")
     >>> asyncio.run(dimmer.turn_on())
