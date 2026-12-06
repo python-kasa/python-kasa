@@ -1,6 +1,7 @@
 import builtins
 import logging
 import re
+from unittest.mock import MagicMock
 
 import aiohttp
 import pytest
@@ -115,6 +116,83 @@ async def test_httpclient_errors(
         assert mock_response.call_count == 1
     else:
         assert conn.call_count == 1
+
+
+def _connection_key() -> MagicMock:
+    key = MagicMock()
+    key.host = "127.0.0.1"
+    key.port = 80
+    key.ssl = False
+    return key
+
+
+@pytest.mark.parametrize(
+    ("error", "initial_wait", "expected_wait"),
+    [
+        (
+            aiohttp.ClientConnectorError(
+                _connection_key(), OSError(113, "No route to host")
+            ),
+            0.0,
+            0.0,
+        ),
+        (
+            aiohttp.ClientConnectorError(
+                _connection_key(), OSError(111, "Connection refused")
+            ),
+            0.0,
+            0.0,
+        ),
+        (
+            aiohttp.ClientConnectorError(
+                _connection_key(), OSError(113, "No route to host")
+            ),
+            0.25,
+            0.25,
+        ),
+        (
+            aiohttp.ClientOSError(104, "Connection reset by peer"),
+            0.0,
+            HttpClient.WAIT_BETWEEN_REQUESTS_ON_OSERROR,
+        ),
+        (
+            aiohttp.ServerDisconnectedError(),
+            0.0,
+            HttpClient.WAIT_BETWEEN_REQUESTS_ON_OSERROR,
+        ),
+        (
+            aiohttp.ClientOSError(None, "Can not write request body"),
+            0.0,
+            HttpClient.WAIT_BETWEEN_REQUESTS_ON_OSERROR,
+        ),
+    ],
+    ids=(
+        "connect-unreachable",
+        "connect-refused",
+        "connect-error-keeps-existing-wait",
+        "connection-reset",
+        "server-disconnected",
+        "cannot-write-request-body",
+    ),
+)
+async def test_httpclient_wait_between_requests_on_connection_errors(
+    mocker: MockerFixture,
+    error: Exception,
+    initial_wait: float,
+    expected_wait: float,
+) -> None:
+    """Only a device that drops a connection gets the sequential request delay.
+
+    A connection that cannot be opened at all is a network problem, so it must
+    not slow down every later request to the device.
+    """
+    mocker.patch.object(aiohttp.ClientSession, "post", side_effect=error)
+    mocker.patch("asyncio.sleep")
+    client = HttpClient(DeviceConfig("127.0.0.1"))
+    client._wait_between_requests = initial_wait
+    with pytest.raises(_ConnectionError):
+        await client.post(URL("http://foobar"))
+    assert client._wait_between_requests == expected_wait
 
 
 class _OkResponse:
