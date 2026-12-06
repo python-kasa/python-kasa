@@ -7,11 +7,11 @@ authors = [ { name = "python-kasa developers" }]
 readme = "README.md"
 requires-python = ">=3.11,<4.0"
 dependencies = [
-  "asyncclick>=8.1.7",
-  "cryptography>=1.9",
-  "aiohttp>=3",
-  "tzdata>=2024.2 ; platform_system == 'Windows'",
-  "mashumaro>=3.20"
+  "asyncclick>=8.4.2.1",
+  "cryptography>=50.0.2",
+  "aiohttp>=3.14.5",
+  "tzdata>=2026.6 ; platform_system == 'Windows'",
+  "mashumaro>=3.23"
 ]
 
 classifiers = [
@@ -26,8 +26,8 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-speedups = ["orjson>=3.11.1", "kasa-crypt>=0.2.0"]
-shell = ["ptpython", "rich"]
+speedups = ["orjson>=3.13.0", "kasa-crypt>=1.1.0"]
+shell = ["ptpython>=3.0.32", "rich>=15.0.0"]
 
 [project.urls]
 "Homepage" = "https://github.com/python-kasa/python-kasa"
@@ -40,31 +40,31 @@ kasa = "kasa.cli.__main__:cli"
 
 [dependency-groups]
 dev = [
-  "pytest",
-  "pytest-cov",
-  "pytest-asyncio",
-  "pytest-sugar",
-  "pre-commit",
-  "voluptuous",
-  "toml",
-  "pytest-mock",
-  "codecov",
-  "xdoctest>=1.2.0",
-  "coverage[toml]",
-  "pytest-timeout~=2.0",
-  "pytest-freezer~=0.4",
-  "mypy~=1.0",
-  "pytest-xdist>=3.6.1",
-  "pytest-socket>=0.7.0",
-  "ruff>=0.9.0",
-  "uv>=0.11.26",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
+  "pytest-asyncio>=1.5.0",
+  "pytest-sugar>=1.1.1",
+  "pre-commit>=4.7.0",
+  "voluptuous>=0.16.0",
+  "toml>=0.10.2",
+  "pytest-mock>=3.17.0",
+  "codecov>=2.1.13",
+  "xdoctest>=1.3.2",
+  "coverage[toml]>=7.18.0",
+  "pytest-timeout~=2.4",
+  "pytest-freezer>=0.4.9,<1",
+  "mypy~=2.4",
+  "pytest-xdist>=3.8.0",
+  "pytest-socket>=0.8.1",
+  "ruff>=0.17.6",
+  "uv>=0.13.12",
 ]
 docs = [
-    "sphinx_rtd_theme~=2.0",
-    "sphinxcontrib-programoutput~=0.0",
-    "myst-parser",
-    "docutils>=0.17",
-    "sphinx>=7.4.7",
+    "sphinx_rtd_theme~=3.1",
+    "sphinxcontrib-programoutput~=0.20",
+    "myst-parser>=5.2.0",
+    "docutils>=0.22.4",
+    "sphinx>=9.0.4",
 ]
 
 [build-system]
