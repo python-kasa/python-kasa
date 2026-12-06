@@ -64,38 +64,37 @@ class IotStrip(IotDevice):
     Errors reported by the device are raised as :class:`KasaException`\s,
     and should be handled by the user of the library.
 
-    Examples:
-        >>> import asyncio
-        >>> strip = IotStrip("127.0.0.1")
-        >>> asyncio.run(strip.update())
-        >>> strip.alias
-        Bedroom Power Strip
+    >>> import asyncio
+    >>> strip = IotStrip("127.0.0.1")
+    >>> asyncio.run(strip.update())
+    >>> strip.alias
+    Bedroom Power Strip
 
-        All methods act on the whole strip:
+    All methods act on the whole strip:
 
-        >>> for plug in strip.children:
-        ...    print(f"{plug.alias}: {plug.is_on}")
-        Plug 1: True
-        Plug 2: False
-        Plug 3: False
-        >>> strip.is_on
-        True
-        >>> asyncio.run(strip.turn_off())
-        >>> asyncio.run(strip.update())
+    >>> for plug in strip.children:
+    ...    print(f"{plug.alias}: {plug.is_on}")
+    Plug 1: True
+    Plug 2: False
+    Plug 3: False
+    >>> strip.is_on
+    True
+    >>> asyncio.run(strip.turn_off())
+    >>> asyncio.run(strip.update())
 
-        Accessing individual plugs can be done using the `children` property:
+    Accessing individual plugs can be done using the `children` property:
 
-        >>> len(strip.children)
-        3
-        >>> for plug in strip.children:
-        ...    print(f"{plug.alias}: {plug.is_on}")
-        Plug 1: False
-        Plug 2: False
-        Plug 3: False
-        >>> asyncio.run(strip.children[1].turn_on())
-        >>> asyncio.run(strip.update())
-        >>> strip.is_on
-        True
+    >>> len(strip.children)
+    3
+    >>> for plug in strip.children:
+    ...    print(f"{plug.alias}: {plug.is_on}")
+    Plug 1: False
+    Plug 2: False
+    Plug 3: False
+    >>> asyncio.run(strip.children[1].turn_on())
+    >>> asyncio.run(strip.update())
+    >>> strip.is_on
+    True
 
     For more examples, see the :class:`Device` class.
     """
