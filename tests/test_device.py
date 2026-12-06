@@ -366,6 +366,11 @@ async def test_deprecated_emeter_attributes(dev: Device) -> None:
     await _test_attribute(dev, "get_emeter_daily", bool(energy_module), "Energy")
     await _test_attribute(dev, "get_emeter_monthly", bool(energy_module), "Energy")
 
+    with pytest.deprecated_call(
+        match="has_emeter is deprecated, use: Module.Energy in device.modules instead"
+    ):
+        assert dev.has_emeter is bool(energy_module)  # type: ignore[attr-defined]
+
 
 async def test_deprecated_light_preset_attributes(dev: Device) -> None:
     preset = dev.modules.get(Module.LightPreset)

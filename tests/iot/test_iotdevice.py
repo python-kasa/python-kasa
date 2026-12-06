@@ -21,6 +21,7 @@ from kasa import DeviceType, KasaException, Module
 from kasa.exceptions import AuthenticationError, TimeoutError
 from kasa.iot import IotDevice
 from kasa.iot.iotmodule import _merge_dict
+from kasa.iot.modules import Time
 from tests.conftest import get_device_for_fixture_protocol, handle_turn_on, turn_on
 from tests.device_fixtures import device_iot, has_emeter_iot, no_emeter_iot
 from tests.fakeprotocol_iot import FakeIotProtocol
@@ -182,6 +183,13 @@ async def test_on_since(dev: IotDevice, turn_on: bool) -> None:
 @device_iot
 async def test_time(dev: IotDevice) -> None:
     assert isinstance(dev.modules[Module.Time].time, datetime)
+
+
+@device_iot
+async def test_add_module_keeps_first(dev: IotDevice) -> None:
+    time_module = dev._modules[Module.Time]
+    dev.add_module(Module.Time, Time(dev, "time"))
+    assert dev._modules[Module.Time] is time_module
 
 
 @device_iot

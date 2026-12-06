@@ -38,7 +38,7 @@ CURRENT_CONSUMPTION_SCHEMA = Schema(
 
 @no_emeter_iot
 async def test_no_emeter(dev: IotDevice) -> None:
-    assert not dev.has_emeter
+    assert Module.Energy not in dev.modules
 
     with pytest.raises(AttributeError):
         await dev.get_emeter_realtime()  # type: ignore[attr-defined]
