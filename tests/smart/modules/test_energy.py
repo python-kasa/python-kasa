@@ -1,4 +1,5 @@
 import copy
+import json
 import logging
 from contextlib import nullcontext as does_not_raise
 from unittest.mock import patch
@@ -16,6 +17,11 @@ from ...device_fixtures import has_emeter_smart, parametrize
 s515d_smart = parametrize(
     "s515d smart",
     model_filter={"S515D(US)_1.6_1.0.4"},
+    protocol_filter={"SMART"},
+)
+p110m_smart = parametrize(
+    "p110m smart",
+    model_filter={"P110M(EU)_1.0_1.2.3"},
     protocol_filter={"SMART"},
 )
 p110_v1_smart = parametrize(
@@ -424,3 +430,23 @@ async def test_s515d_missing_get_current_power_is_optional(dev: SmartDevice) -> 
     assert "get_current_power" not in energy_module.data
     assert energy_module.current_consumption == 0.0
     assert energy_module.status.power == 0.0
+
+
+@p110m_smart
+async def test_unparsable_get_emeter_data_is_optional(dev: SmartDevice) -> None:
+    """P410M firmware can answer get_emeter_data with invalid JSON (#1758)."""
+    energy_module = _get_v2_energy_module(dev)
+    query = dev.protocol.query
+
+    async def _query(request, *args, **kwargs):
+        if "get_emeter_data" in request:
+            raise json.JSONDecodeError("No digit after minus sign", "-", 0)
+        return await query(request, *args, **kwargs)
+
+    with patch.object(dev.protocol, "query", side_effect=_query):
+        await dev.update()
+
+    assert energy_module._last_update_error is None
+    assert "get_emeter_data" not in energy_module.data
+    assert energy_module.current_consumption is not None
+    assert energy_module.status.power == energy_module.current_consumption
