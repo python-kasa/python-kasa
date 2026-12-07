@@ -25,7 +25,7 @@ DEVICE_INFO = {
     "ssid": "",
     "nickname": base64.b64encode(b"Tapo smart bulb").decode(),
 }
-NETWORKS = [
+NETWORKS: list[dict[str, str | int]] = [
     {"ssid": "HomeWiFi", "key_type": "wpa2_psk", "signal_level": 2},
     {"ssid": "Guest", "key_type": "none", "signal_level": 1},
     {"ssid": "Neighbour", "key_type": "wpa2_psk", "signal_level": 1},
@@ -174,7 +174,7 @@ class FakeDevice:
         if method == "get_wireless_scan_info":
             start = params["start_index"]
             page = [
-                {**net, "ssid": _b64(net["ssid"].encode())}
+                {**net, "ssid": _b64(str(net["ssid"]).encode())}
                 for net in NETWORKS[start : start + self.page_size]
             ]
             return {"error_code": 0, "result": {"ap_list": page, "sum": len(NETWORKS)}}

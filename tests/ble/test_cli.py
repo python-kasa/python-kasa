@@ -55,7 +55,16 @@ async def test_account_credentials_only_for_bound_devices(
     fake_connect.bound.return_value = bound
     res = await CliRunner().invoke(
         cli,
-        ["--username", "user", "--password", "pass", "ble", "--address", "AA:BB", "info"],
+        [
+            "--username",
+            "user",
+            "--password",
+            "pass",
+            "ble",
+            "--address",
+            "AA:BB",
+            "info",
+        ],
     )
     account = auth_hash("user", "pass")
     assert fake_connect.logins == [account if expected else None]
