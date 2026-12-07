@@ -94,6 +94,30 @@ async def test_scan_error_without_refresh_is_raised():
     }
 
 
+async def test_scan_error_on_later_page_is_raised():
+    """Only the first, refreshing request is retried; later page errors propagate."""
+    query = AsyncMock(
+        side_effect=[
+            {"get_wireless_scan_info": {"ap_list": [_ap("A")], "sum": 2}},
+            DeviceError("x", error_code=SmartErrorCode.UNSPECIFIC_ERROR),
+        ]
+    )
+    protocol = MagicMock()
+    protocol.query = query
+    with pytest.raises(DeviceError):
+        await SmartDevice("127.0.0.1", protocol=protocol).wifi_scan()
+    assert query.await_count == 2
+
+
+async def test_scan_stops_at_page_limit():
+    """A device that keeps reporting more networks than it returns is cut off."""
+    page = {"ap_list": [_ap("A")], "sum": 1000}
+    dev, query = _device(*[page] * SmartDevice._MAX_SCAN_PAGES)
+    networks = await dev.wifi_scan()
+    assert len(networks) == SmartDevice._MAX_SCAN_PAGES
+    assert query.await_count == SmartDevice._MAX_SCAN_PAGES
+
+
 async def test_scan_empty():
     dev, query = _device({"ap_list": [], "wep_supported": False})
     assert await dev.wifi_scan() == []
