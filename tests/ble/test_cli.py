@@ -165,3 +165,28 @@ async def test_discover_finds_service_data_only_devices(mocker):
     assert '"needs_wifi": true' in res.output
     assert '"supported": true' in res.output
     assert '"address": "Y"' in res.output
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [("01", False), ("02", True), (None, None)],
+    ids=["unbound", "bound", "not-seen"],
+)
+async def test_is_bound_reads_the_advertisement(mocker, status, expected):
+    """The bound flag comes from the device's advertisement, without connecting."""
+    pytest.importorskip("bleak")
+    from kasa.cli.ble import _is_bound
+
+    async def _find(match, timeout):
+        if status is None:
+            return None
+        device = SimpleNamespace(address="aa:bb:cc:dd:ee:ff")
+        data = bytes.fromhex(f"01{status}02000123456789abcdef010180")
+        adv = SimpleNamespace(service_data={SERVICE_UUID: data})
+        other = SimpleNamespace(service_data={})
+        assert not match(SimpleNamespace(address="11:22:33:44:55:66"), adv)
+        assert not match(device, other)
+        return device if match(device, adv) else None
+
+    mocker.patch("bleak.BleakScanner.find_device_by_filter", side_effect=_find)
+    assert await _is_bound("AA:BB:CC:DD:EE:FF", 1.0) is expected

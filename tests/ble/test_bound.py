@@ -66,6 +66,8 @@ def connect_calls(mocker):
 
     mocker.patch("kasa.cli.ble._require_bleak")
     mocker.patch("kasa.cli.ble.connect", _Connect)
+    # The device advertises that it is bound; no Bluetooth scan in tests.
+    mocker.patch("kasa.cli.ble._is_bound", return_value=True)
     return calls, device
 
 
