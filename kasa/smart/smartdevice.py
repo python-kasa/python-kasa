@@ -51,6 +51,8 @@ class SmartDevice(Device):
 
     # Modules that are called as part of the init procedure on first update
     FIRST_UPDATE_MODULES = {DeviceModule, ChildDevice, Cloud}
+    # Upper bound for wifi scan result pages, as a guard against a looping device
+    _MAX_SCAN_PAGES = 32
 
     def __init__(
         self,
@@ -749,21 +751,40 @@ class SmartDevice(Device):
         """Scan for available wifi networks."""
 
         def _net_for_scan_info(res: dict) -> WifiNetwork:
+            # Bulbs only report ssid, key_type and signal_level.
             return WifiNetwork(
                 ssid=base64.b64decode(res["ssid"]).decode(),
-                cipher_type=res["cipher_type"],
-                key_type=res["key_type"],
-                channel=res["channel"],
-                signal_level=res["signal_level"],
-                bssid=res["bssid"],
+                cipher_type=res.get("cipher_type"),
+                key_type=res.get("key_type"),
+                channel=res.get("channel"),
+                signal_level=res.get("signal_level"),
+                bssid=res.get("bssid"),
             )
 
         _LOGGER.debug("Querying networks")
 
-        resp = await self.protocol.query({"get_wireless_scan_info": {"start_index": 0}})
-        networks = [
-            _net_for_scan_info(net) for net in resp["get_wireless_scan_info"]["ap_list"]
-        ]
+        networks: list[WifiNetwork] = []
+        # A device that is already on a network answers with an empty cached
+        # list unless the first page asks for a new scan.
+        params: dict = {"start_index": 0, "refresh": 1}
+        for _ in range(self._MAX_SCAN_PAGES):
+            try:
+                resp = await self.protocol.query({"get_wireless_scan_info": params})
+            except DeviceError:
+                # Only bulbs were seen to need "refresh"; in case other firmware
+                # rejects the unknown parameter, with whatever error code, ask
+                # again without it as before.
+                if "refresh" not in params:
+                    raise
+                del params["refresh"]
+                resp = await self.protocol.query({"get_wireless_scan_info": params})
+            page = resp["get_wireless_scan_info"]
+            ap_list = page.get("ap_list") or []
+            networks.extend(_net_for_scan_info(net) for net in ap_list)
+            total = page.get("sum")
+            if not ap_list or not isinstance(total, int) or len(networks) >= total:
+                break
+            params = {"start_index": len(networks)}
         return networks
 
     async def wifi_join(
