@@ -8,10 +8,6 @@ The following devices have been tested and confirmed as working. If your device 
 > [!WARNING]
 > Some firmware versions of Tapo Cameras will not authenticate unless you enable "Tapo Lab" > "Third-Party Compatibility" in the native Tapo app.
 > Alternatively, you can factory reset and then prevent the device from accessing the internet.
->
-> Devices using the TPAP encryption, found on some newer devices and/or firmware versions, are not currently supported.
-> Enabling third-party compatibility may help on some of them as well.
-> Firmware versions known to use it are marked as not supported in the list below.
 
 <!--Do not edit text inside the SUPPORTED section below -->
 <!--SUPPORTED_START-->
@@ -28,7 +24,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
   - Hardware: 2.6 (US) / Firmware: 1.0.1[^1]
   - Hardware: 2.6 (US) / Firmware: 1.0.2[^1]
   - Hardware: 2.6 (US) / Firmware: 1.0.3[^1]
-  - Hardware: 2.6 (US) / Firmware: 1.4.1[^1] (not supported: TPAP encryption)
+  - Hardware: 2.6 (US) / Firmware: 1.4.1[^1]
 - **HS100**
   - Hardware: 1.0 (UK) / Firmware: 1.2.6
   - Hardware: 4.1 (UK) / Firmware: 1.1.0[^1]
@@ -61,7 +57,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
 - **KP125M**
   - Hardware: 1.0 (US) / Firmware: 1.1.3[^1]
   - Hardware: 1.0 (US) / Firmware: 1.2.3[^1]
-  - Hardware: 1.0 (US) / Firmware: 1.4.1[^1] (not supported: TPAP encryption)
+  - Hardware: 1.0 (US) / Firmware: 1.4.1[^1]
 - **KP401**
   - Hardware: 1.0 (US) / Firmware: 1.0.0
 
@@ -104,7 +100,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
   - Hardware: 5.0 (US) / Firmware: 1.0.2
   - Hardware: 5.0 (US) / Firmware: 1.1.2
   - Hardware: 5.26 (US) / Firmware: 1.0.3[^1]
-  - Hardware: 5.26 (US) / Firmware: 1.4.0[^1] (not supported: TPAP encryption)
+  - Hardware: 5.26 (US) / Firmware: 1.4.0[^1]
 - **HS210**
   - Hardware: 1.0 (US) / Firmware: 1.5.8
   - Hardware: 2.0 (US) / Firmware: 1.1.5
@@ -232,12 +228,12 @@ All Tapo devices require authentication.<br>Hub-Connected Devices may work acros
   - Hardware: 1.0 (AU) / Firmware: 1.3.1
   - Hardware: 1.0 (EU) / Firmware: 1.0.7
   - Hardware: 1.0 (EU) / Firmware: 1.2.3
-  - Hardware: 1.0 (EU) / Firmware: 1.4.0 (not supported: TPAP encryption)
+  - Hardware: 1.0 (EU) / Firmware: 1.4.0
   - Hardware: 1.0 (UK) / Firmware: 1.3.0
 - **P110M**
   - Hardware: 1.0 (AU) / Firmware: 1.2.3
   - Hardware: 1.0 (EU) / Firmware: 1.2.3
-  - Hardware: 1.0 (FR) / Firmware: 1.4.1 (not supported: TPAP encryption)
+  - Hardware: 1.0 (FR) / Firmware: 1.4.1
 - **P115**
   - Hardware: 1.0 (EU) / Firmware: 1.2.3
   - Hardware: 1.0 (US) / Firmware: 1.1.3
@@ -285,7 +281,7 @@ All Tapo devices require authentication.<br>Hub-Connected Devices may work acros
   - Hardware: 1.0 (US) / Firmware: 1.0.2
 - **S505D**
   - Hardware: 1.0 (US) / Firmware: 1.1.0
-  - Hardware: 1.0 (US) / Firmware: 1.4.0 (not supported: TPAP encryption)
+  - Hardware: 1.0 (US) / Firmware: 1.4.0
 - **S515D**
   - Hardware: 1.6 (US) / Firmware: 1.0.4
 - **TS15**
@@ -384,7 +380,7 @@ All Tapo devices require authentication.<br>Hub-Connected Devices may work acros
 
 - **RV20 Max Plus**
   - Hardware: 1.0 (EU) / Firmware: 1.0.7
-  - Hardware: 1.0 (EU) / Firmware: 1.3.0 (not supported: TPAP encryption)
+  - Hardware: 1.0 (EU) / Firmware: 1.3.0
 - **RV30 Max**
   - Hardware: 1.0 (US) / Firmware: 1.2.0
 
