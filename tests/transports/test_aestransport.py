@@ -93,6 +93,39 @@ async def test_handshake(
         assert transport._state is TransportState.LOGIN_REQUIRED
 
 
+async def test_handshake_unknown_credentials_error(mocker: MockerFixture) -> None:
+    """A 1003 refusal of the key exchange says no credentials were sent."""
+    host = "127.0.0.1"
+    mock_aes_device = MockAesDevice(
+        host, 200, SmartErrorCode.TRANSPORT_UNKNOWN_CREDENTIALS_ERROR.value, 0
+    )
+    post = mocker.patch.object(
+        aiohttp.ClientSession, "post", side_effect=mock_aes_device.post
+    )
+
+    transport = AesTransport(
+        config=DeviceConfig(host, credentials=Credentials("foo", "bar"))
+    )
+
+    with pytest.raises(
+        AuthenticationError, match="before any credentials were sent"
+    ) as exc_info:
+        await transport.perform_handshake()
+
+    assert (
+        exc_info.value.error_code is SmartErrorCode.TRANSPORT_UNKNOWN_CREDENTIALS_ERROR
+    )
+    assert "TRANSPORT_UNKNOWN_CREDENTIALS_ERROR(1003)" in str(exc_info.value)
+    assert transport._state is TransportState.HANDSHAKE_REQUIRED
+    assert transport._encryption_session is None
+    # Only the handshake was sent: it carries no user name or password
+    assert post.call_count == 1
+    handshake = mock_aes_device.last_handshake
+    assert handshake is not None
+    assert handshake["method"] == "handshake"
+    assert set(handshake["params"]) == {"key"}
+
+
 async def test_handshake_with_keys(mocker: MockerFixture) -> None:
     host = "127.0.0.1"
     mock_aes_device = MockAesDevice(host)
@@ -491,6 +524,7 @@ class MockAesDevice:
         self.sequential_request_delay = sequential_request_delay
         self.last_request_time = None
         self.sequential_error_raised = False
+        self.last_handshake: dict[str, Any] | None = None
 
     @property
     def inner_error_code(self):
@@ -526,6 +560,7 @@ class MockAesDevice:
             return await self._return_send_response(url, json)
 
     async def _return_handshake_response(self, url: URL, json: dict[str, Any]):
+        self.last_handshake = json
         start = len("-----BEGIN PUBLIC KEY-----\n")
         end = len("\n-----END PUBLIC KEY-----\n")
         client_pub_key = json["params"]["key"][start:-end]
