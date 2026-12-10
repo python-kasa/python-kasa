@@ -116,96 +116,96 @@ class IotBulb(IotDevice):
     and should be handled by the user of the library.
 
     Examples:
-        >>> import asyncio
-        >>> bulb = IotBulb("127.0.0.1")
-        >>> asyncio.run(bulb.update())
-        >>> print(bulb.alias)
-        Bedroom Bulb
+    >>> import asyncio
+    >>> bulb = IotBulb("127.0.0.1")
+    >>> asyncio.run(bulb.update())
+    >>> print(bulb.alias)
+    Bedroom Bulb
 
-        Bulbs, like any other supported devices, can be turned on and off:
+    Bulbs, like any other supported devices, can be turned on and off:
 
-        >>> asyncio.run(bulb.turn_off())
-        >>> asyncio.run(bulb.turn_on())
-        >>> asyncio.run(bulb.update())
-        >>> print(bulb.is_on)
-        True
+    >>> asyncio.run(bulb.turn_off())
+    >>> asyncio.run(bulb.turn_on())
+    >>> asyncio.run(bulb.update())
+    >>> print(bulb.is_on)
+    True
 
-        Get the light module to interact with light-specific features:
+    Get the light module to interact with light-specific features:
 
-        >>> light = bulb.modules[Module.Light]
+    >>> light = bulb.modules[Module.Light]
 
-        You can use the :meth:`~kasa.module.Module.has_feature` method to check for supported light features:
+    You can use the :meth:`~kasa.module.Module.has_feature` method to check for supported light features:
 
-        >>> light.has_feature("brightness")
-        True
-        >>> light.has_feature("hsv")
-        True
-        >>> light.has_feature("color_temp")
-        True
+    >>> light.has_feature("brightness")
+    True
+    >>> light.has_feature("hsv")
+    True
+    >>> light.has_feature("color_temp")
+    True
 
-        All known bulbs support changing the brightness:
+    All known bulbs support changing the brightness:
 
-        >>> light.brightness
-        30
-        >>> asyncio.run(light.set_brightness(50))
-        >>> asyncio.run(bulb.update())
-        >>> light.brightness
-        50
+    >>> light.brightness
+    30
+    >>> asyncio.run(light.set_brightness(50))
+    >>> asyncio.run(bulb.update())
+    >>> light.brightness
+    50
 
-        Bulbs supporting color temperature can be queried for the supported range:
+    Bulbs supporting color temperature can be queried for the supported range:
 
-        >>> if color_temp_feature := light.get_feature("color_temp"):
-        ...     print(
-        ...         f"{color_temp_feature.minimum_value}, "
-        ...         f"{color_temp_feature.maximum_value}"
-        ...     )
-        2500, 9000
-        >>> asyncio.run(light.set_color_temp(3000))
-        >>> asyncio.run(bulb.update())
-        >>> light.color_temp
-        3000
+    >>> if color_temp_feature := light.get_feature("color_temp"):
+    ...     print(
+    ...         f"{color_temp_feature.minimum_value}, "
+    ...         f"{color_temp_feature.maximum_value}"
+    ...     )
+    2500, 9000
+    >>> asyncio.run(light.set_color_temp(3000))
+    >>> asyncio.run(bulb.update())
+    >>> light.color_temp
+    3000
 
-        Color bulbs can be adjusted by passing hue, saturation and value:
+    Color bulbs can be adjusted by passing hue, saturation and value:
 
-        >>> asyncio.run(light.set_hsv(180, 100, 80))
-        >>> asyncio.run(bulb.update())
-        >>> light.hsv
-        HSV(hue=180, saturation=100, value=80)
+    >>> asyncio.run(light.set_hsv(180, 100, 80))
+    >>> asyncio.run(bulb.update())
+    >>> light.hsv
+    HSV(hue=180, saturation=100, value=80)
 
-        If you don't want to use the default transitions,
-        you can pass `transition` in milliseconds.
-        All methods changing the light state support this parameter:
+    If you don't want to use the default transitions,
+    you can pass `transition` in milliseconds.
+    All methods changing the light state support this parameter:
 
-        * :meth:`turn_on`
-        * :meth:`turn_off`
-        * :meth:`set_hsv`
-        * :meth:`set_color_temp`
-        * :meth:`set_brightness`
+    * :meth:`turn_on`
+    * :meth:`turn_off`
+    * :meth:`set_hsv`
+    * :meth:`set_color_temp`
+    * :meth:`set_brightness`
 
-        Light strips (e.g., KL420L5) do not support this feature,
-        but silently ignore the parameter.
-        The following changes the brightness over a period of 10 seconds:
+    Light strips (e.g., KL420L5) do not support this feature,
+    but silently ignore the parameter.
+    The following changes the brightness over a period of 10 seconds:
 
-        >>> asyncio.run(light.set_brightness(100, transition=10_000))
+    >>> asyncio.run(light.set_brightness(100, transition=10_000))
 
-        Bulb configuration presets can be accessed using the light preset module:
+    Bulb configuration presets can be accessed using the light preset module:
 
-        >>> light_preset = bulb.modules[Module.LightPreset]
-        >>> light_preset.preset_states_list[0]
-        IotLightPreset(light_on=None, brightness=50, hue=0, saturation=0, color_temp=2700, transition=None)
+    >>> light_preset = bulb.modules[Module.LightPreset]
+    >>> light_preset.preset_states_list[0]
+    IotLightPreset(light_on=None, brightness=50, hue=0, saturation=0, color_temp=2700, transition=None)
 
-        To modify an existing preset, update one of the entries in
-        ``preset_states_list`` and pass it to
-        :meth:`~kasa.interfaces.lightpreset.LightPreset.save_preset`:
+    To modify an existing preset, update one of the entries in
+    ``preset_states_list`` and pass it to
+    :meth:`~kasa.interfaces.lightpreset.LightPreset.save_preset`:
 
-        >>> preset = light_preset.preset_states_list[0]
-        >>> preset.brightness
-        50
-        >>> preset.brightness = 100
-        >>> asyncio.run(light_preset.save_preset("Light preset 1", preset))
-        >>> asyncio.run(bulb.update())
-        >>> light_preset.preset_states_list[0]
-        IotLightPreset(light_on=None, brightness=100, hue=0, saturation=0, color_temp=2700, transition=None)
+    >>> preset = light_preset.preset_states_list[0]
+    >>> preset.brightness
+    50
+    >>> preset.brightness = 100
+    >>> asyncio.run(light_preset.save_preset("Light preset 1", preset))
+    >>> asyncio.run(bulb.update())
+    >>> light_preset.preset_states_list[0]
+    IotLightPreset(light_on=None, brightness=100, hue=0, saturation=0, color_temp=2700, transition=None)
 
     """  # noqa: E501
 
