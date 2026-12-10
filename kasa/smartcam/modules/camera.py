@@ -77,8 +77,12 @@ class Camera(SmartCamModule):
                     base64.b64decode(credentials_hash.encode()).decode()
                 )
             except Exception:
+                decoded = None
+            if not isinstance(decoded, dict):
+                # The hash holds the credentials, so it must not be logged
                 _LOGGER.warning(
-                    "Unable to deserialize credentials_hash: %s", credentials_hash
+                    "Unable to read credentials from credentials_hash for %s",
+                    self._device.host,
                 )
                 return None
             if (username := decoded.get("un")) and (password := decoded.get("pwd")):
