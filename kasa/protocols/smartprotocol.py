@@ -292,7 +292,9 @@ class SmartProtocol(BaseProtocol):
                         _LOGGER.error(
                             "No method key in response for %s, skipping: %s",
                             self._host,
-                            response_step,
+                            redact_data(response_step, REDACTORS)
+                            if self._redact_data
+                            else response_step,
                         )
                     # These will end up being queried individually
                     continue
