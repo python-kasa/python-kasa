@@ -279,6 +279,59 @@ def test_encrypt_unicode() -> None:
     assert d == decrypted
 
 
+async def test_query_new_handshake_when_seq_exhausted(
+    mocker: MockerFixture,
+) -> None:
+    """Test that a session whose sequence number runs out is renewed."""
+    server_seed = secrets.token_bytes(16)
+    client_credentials = Credentials("foo", "bar")
+    device_auth_hash = KlapTransport.generate_auth_hash(client_credentials)
+    handshakes = 0
+    request_seqs: list[int] = []
+
+    async def _return_response(url: URL, params=None, data=None, *_, **__):
+        nonlocal handshakes
+
+        if url == URL("http://127.0.0.1:80/app/handshake1"):
+            handshakes += 1
+            return _mock_response(200, server_seed + _sha256(data + device_auth_hash))
+        if url == URL("http://127.0.0.1:80/app/handshake2"):
+            return _mock_response(200, b"")
+        assert url == URL("http://127.0.0.1:80/app/request")
+        assert transport._encryption_session is not None
+        seq = params["seq"]
+        request_seqs.append(seq)
+        encryption_session = KlapEncryptionSession(
+            transport._encryption_session.local_seed,
+            transport._encryption_session.remote_seed,
+            transport._encryption_session.user_hash,
+        )
+        encryption_session._seq = seq - 1
+        encrypted, _ = encryption_session.encrypt('{"great": "success"}')
+        return _mock_response(200, encrypted)
+
+    mocker.patch.object(aiohttp.ClientSession, "post", side_effect=_return_response)
+
+    config = DeviceConfig("127.0.0.1", credentials=client_credentials)
+    transport = KlapTransport(config=config)
+    protocol = IotProtocol(transport=transport)
+
+    await transport.perform_handshake()
+    assert handshakes == 1
+    assert transport._encryption_session is not None
+    # The first sequence number comes from the seeds and can be close to the end
+    transport._encryption_session._seq = 2**31 - 2
+
+    assert await protocol.query({}) == {"great": "success"}
+    assert request_seqs == [2**31 - 1]
+    assert handshakes == 1
+
+    assert await protocol.query({}) == {"great": "success"}
+    assert handshakes == 2
+    assert transport._encryption_session._seq == request_seqs[-1]
+    await protocol.close()
+
+
 async def test_transport_decrypt(mocker: MockerFixture) -> None:
     """Test transport decryption."""
     d = {"great": "success"}
