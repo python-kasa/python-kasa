@@ -570,7 +570,7 @@ class Discover:
                 # address matches the host for SOCK_DGRAM AF_INET the gaierror
                 # would be raised.
                 # https://docs.python.org/3/library/socket.html#socket.getaddrinfo
-                ip = adrrinfo[0][4][0]
+                ip = cast(str, adrrinfo[0][4][0])
             except socket.gaierror as gex:
                 raise KasaException(f"Could not resolve hostname {host}") from gex
 
