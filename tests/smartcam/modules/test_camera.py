@@ -90,6 +90,35 @@ async def test_stream_rtsp_url(dev: Device) -> None:
     assert url is None
 
 
+@pytest.mark.parametrize(
+    "decoded_hash",
+    [
+        pytest.param(bytes(range(200, 216)), id="not-json"),
+        pytest.param(b'["sEcReT-pw"]', id="json-list"),
+        pytest.param(b'"sEcReT-pw"', id="json-string"),
+    ],
+)
+@not_child_camera_smartcam
+@pytest.mark.xdist_group(name="caplog")
+async def test_stream_rtsp_url_unusable_credentials_hash(
+    dev: Device, caplog: pytest.LogCaptureFixture, decoded_hash: bytes
+) -> None:
+    """Test that an unusable credentials_hash gives no url and is not logged."""
+    camera_module = dev.modules.get(Module.Camera)
+    assert camera_module
+    cred_hash = base64.b64encode(decoded_hash).decode()
+
+    with (
+        patch.object(dev.config, "credentials", None),
+        patch.object(dev.config, "credentials_hash", cred_hash),
+    ):
+        url = camera_module.stream_rtsp_url()
+
+    assert url is None
+    assert "Unable to read credentials from credentials_hash" in caplog.text
+    assert cred_hash not in caplog.text
+
+
 @not_child_camera_smartcam
 async def test_onvif_url(dev: Device) -> None:
     """Test the onvif url."""
