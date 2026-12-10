@@ -17,6 +17,7 @@ from __future__ import annotations
 import functools
 import inspect
 import logging
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -399,12 +400,21 @@ class IotDevice(Device):
 
     async def _modular_update(self, req: dict) -> None:
         """Execute an update query."""
+        update_time = time.monotonic()
         request_list = []
+        queried_modules: list[IotModule] = []
         est_response_size = 1024 if "system" in req else 0
         for module in self._modules.values():
             if not module.is_supported:
                 _LOGGER.debug("Module %s not supported, skipping", module)
                 continue
+            # A module is left out only while its data from an earlier update is kept
+            if module._module in self._last_update and not module._should_update(
+                update_time
+            ):
+                _LOGGER.debug("Module %s updated recently, skipping", module)
+                continue
+            queried_modules.append(module)
 
             est_response_size += module.estimated_query_response_size
             if est_response_size > self.max_device_response_size:
@@ -437,6 +447,8 @@ class IotDevice(Device):
                 if isinstance(v, dict):
                     update.setdefault(k, {}).update(**v)
         self._last_update = update
+        for module in queried_modules:
+            module._last_update_time = update_time
 
         # IOT modules are added as default but could be unsupported post first update
         if self._supported_modules is None:
