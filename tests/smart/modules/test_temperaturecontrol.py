@@ -2,6 +2,7 @@ import logging
 import re
 
 import pytest
+from pytest_mock import MockerFixture
 
 from kasa import Module
 from kasa.smart import SmartDevice
@@ -43,21 +44,49 @@ async def test_temperature_control_features(
 
 
 @thermostats_smart
-async def test_set_temperature_turns_heating_on(dev: SmartDevice) -> None:
-    """Test that set_temperature turns heating on."""
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_set_temperature_preserves_state(
+    dev: SmartDevice, enabled: bool, mocker: MockerFixture
+) -> None:
+    """Test that changing the target temperature preserves thermostat state."""
     temp_module = dev.modules[Module.TemperatureControl]
 
-    await temp_module.set_state(False)
+    await temp_module.set_state(enabled)
     await dev.update()
-    assert temp_module.state is False
-    assert temp_module.mode is ThermostatState.Off
+    assert temp_module.state is enabled
 
-    max_temp = temp_module.maximum_target_temperature
-    await temp_module.set_target_temperature(max_temp)
+    target = (
+        temp_module.minimum_target_temperature
+        if temp_module.target_temperature == temp_module.maximum_target_temperature
+        else temp_module.maximum_target_temperature
+    )
+    call = mocker.spy(temp_module, "call")
+    await temp_module.set_target_temperature(target)
+    call.assert_awaited_once_with("set_device_info", {"target_temp": target})
     await dev.update()
-    assert temp_module.state is True
-    assert temp_module.mode is ThermostatState.Heating
-    assert temp_module.target_temperature == max_temp
+    assert temp_module.state is enabled
+    if not enabled:
+        assert temp_module.mode is ThermostatState.Off
+    assert temp_module.target_temperature == target
+
+
+@thermostats_smart
+async def test_set_state(dev: SmartDevice, mocker: MockerFixture) -> None:
+    """Test that enabling and disabling heating preserves the target temperature."""
+    temp_module = dev.modules[Module.TemperatureControl]
+    target = temp_module.target_temperature
+    call = mocker.spy(temp_module, "call")
+
+    for enabled in (False, True, False):
+        await temp_module.set_state(enabled)
+        call.assert_awaited_with(
+            "set_device_info", {"frost_protection_on": not enabled}
+        )
+        await dev.update()
+        assert temp_module.state is enabled
+        assert temp_module.target_temperature == target
+        if not enabled:
+            assert temp_module.mode is ThermostatState.Off
 
 
 @thermostats_smart
