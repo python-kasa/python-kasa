@@ -450,10 +450,8 @@ class Device(ABC):
 
         The identifier is unique across all devices supported by the library,
         but it is not necessarily the id reported by the device itself.
-        For example, iot devices use their MAC address, and iot strip sockets
-        combine the MAC address with the socket's child id.
-        The id reported by the device, if any, is available in
-        :attr:`~kasa.Device.sys_info`.
+        For iot devices, the id reported by the device is available as
+        ``deviceId`` in :attr:`~kasa.Device.sys_info`.
         """
 
     @property
