@@ -295,6 +295,15 @@ async def _test_attribute(
             assert attribute_val is not None
 
 
+def _test_module_check(
+    dev: Device, attribute_name: str, is_expected: bool, module_name: str
+) -> None:
+    """Test a deprecated check that works also without the module."""
+    msg = f"use: Module.{module_name} in device.modules instead"
+    with pytest.deprecated_call(match=f"{attribute_name} is deprecated, {msg}"):
+        assert getattr(dev, attribute_name) is is_expected
+
+
 async def test_deprecated_light_effect_attributes(dev: Device) -> None:
     light_effect = dev.modules.get(Module.LightEffect)
 
@@ -365,11 +374,7 @@ async def test_deprecated_emeter_attributes(dev: Device) -> None:
     await _test_attribute(dev, "current_consumption", bool(energy_module), "Energy")
     await _test_attribute(dev, "get_emeter_daily", bool(energy_module), "Energy")
     await _test_attribute(dev, "get_emeter_monthly", bool(energy_module), "Energy")
-
-    with pytest.deprecated_call(
-        match="has_emeter is deprecated, use: Module.Energy in device.modules instead"
-    ):
-        assert dev.has_emeter is bool(energy_module)  # type: ignore[attr-defined]
+    _test_module_check(dev, "has_emeter", bool(energy_module), "Energy")
 
 
 async def test_deprecated_light_preset_attributes(dev: Device) -> None:
