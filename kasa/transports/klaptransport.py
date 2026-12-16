@@ -373,9 +373,11 @@ class KlapTransport(BaseTransport):
         msg = (
             f"Host is {self._host}, "
             + f"Sequence is {seq}, "
-            + f"Response status is {response_status}, Request was {request}"
+            + f"Response status is {response_status}"
         )
         if response_status != 200:
+            # The request can hold credentials (e.g. for wifi_join), so it is
+            # left out here. The protocols already log it at debug level.
             _LOGGER.error("Query failed after successful authentication: %s", msg)
             # If we failed with a security error, force a new handshake next time.
             if response_status == 403:
@@ -389,7 +391,9 @@ class KlapTransport(BaseTransport):
                     f"request with seq {seq}"
                 )
         else:
-            _LOGGER.debug("Device %s query posted %s", self._host, msg)
+            _LOGGER.debug(
+                "Device %s query posted %s, Request was %s", self._host, msg, request
+            )
 
             if TYPE_CHECKING:
                 assert self._encryption_session

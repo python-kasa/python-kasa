@@ -253,6 +253,25 @@ async def test_protocol_logging(
         assert "success" not in caplog.text
 
 
+@pytest.mark.parametrize("status", [403, 500])
+@pytest.mark.xdist_group(name="caplog")
+async def test_failed_query_error_log_has_no_request(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture, status: int
+) -> None:
+    """Test that a failed query does not log the request, which can hold secrets."""
+    caplog.set_level(logging.WARNING, logger="kasa")
+    transport = _logged_in_transport()
+    mocker.patch.object(HttpClient, "post", return_value=(status, b""))
+
+    request = json.dumps({"set_qs_info": {"account": {"password": "c2VjcmV0"}}})
+    with pytest.raises(KasaException):
+        await transport.send(request)
+
+    assert "Query failed after successful authentication" in caplog.text
+    assert f"Response status is {status}" in caplog.text
+    assert "c2VjcmV0" not in caplog.text
+
+
 def test_encrypt() -> None:
     d = json.dumps({"foo": 1, "bar": 2})
 
