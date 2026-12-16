@@ -6,6 +6,7 @@ query methods without actually replacing the device protocol class with one of
 the testing fake protocols.
 """
 
+import json
 import logging
 from typing import cast
 
@@ -42,6 +43,7 @@ from kasa.deviceconfig import (
     DeviceFamily,
 )
 from kasa.discover import DiscoveryResult
+from kasa.iot import IotLightStrip
 from kasa.transports import (
     AesTransport,
     BaseTransport,
@@ -50,10 +52,14 @@ from kasa.transports import (
     LinkieTransportV2,
     SslAesTransport,
     SslTransport,
+    TpapCameraTransport,
+    TpapKasaTransport,
+    TpapTransport,
+    TpapVacuumTransport,
     XorTransport,
 )
 
-from .conftest import DISCOVERY_MOCK_IP
+from .conftest import DISCOVERY_MOCK_IP, load_fixture
 
 # Device Factory tests are not relevant for real devices which run against
 # a single device that has already been created via the factory.
@@ -273,10 +279,40 @@ ET = DeviceEncryptionType
             id="smartcam-doorbell",
         ),
         pytest.param(
+            CP(DF.SmartIpCamera, ET.Tpap, https=True),
+            SmartCamProtocol,
+            TpapCameraTransport,
+            id="smartcam-tpap",
+        ),
+        pytest.param(
+            CP(DF.SmartTapoDoorbell, ET.Tpap, https=True),
+            SmartCamProtocol,
+            TpapCameraTransport,
+            id="smartcam-doorbell-tpap",
+        ),
+        pytest.param(
+            CP(DF.SmartTapoHub, ET.Tpap, https=True),
+            SmartCamProtocol,
+            TpapCameraTransport,
+            id="smartcam-hub-tpap",
+        ),
+        pytest.param(
+            CP(DF.SmartTapoHub, ET.Tpap, https=False),
+            SmartProtocol,
+            TpapTransport,
+            id="smart-hub-tpap",
+        ),
+        pytest.param(
             CP(DF.IotIpCamera, ET.Aes, https=True),
             IotProtocol,
             LinkieTransportV2,
             id="kasacam",
+        ),
+        pytest.param(
+            CP(DF.IotIpCamera, ET.Tpap, https=True),
+            None,
+            None,
+            id="kasacam-tpap-unsupported",
         ),
         pytest.param(
             CP(DF.SmartTapoRobovac, ET.Aes, https=True),
@@ -309,6 +345,24 @@ ET = DeviceEncryptionType
             id="iot-xor",
         ),
         pytest.param(
+            CP(DF.IotSmartBulb, ET.Tpap, https=False),
+            IotProtocol,
+            TpapKasaTransport,
+            id="iot-tpap",
+        ),
+        pytest.param(
+            CP(DF.IotSmartPlugSwitch, ET.Tpap, https=False),
+            IotProtocol,
+            TpapKasaTransport,
+            id="iot-plug-tpap",
+        ),
+        pytest.param(
+            CP(DF.IotSmartPlugSwitch, ET.Tpap, https=True),
+            None,
+            None,
+            id="iot-tpap-https-unsupported",
+        ),
+        pytest.param(
             CP(DF.SmartTapoPlug, ET.Aes, https=False),
             SmartProtocol,
             AesTransport,
@@ -326,18 +380,48 @@ ET = DeviceEncryptionType
             KlapTransportV2,
             id="smart-chime",
         ),
+        pytest.param(
+            CP(DF.SmartTapoPlug, ET.Tpap, https=False),
+            SmartProtocol,
+            TpapTransport,
+            id="smart-tpap",
+        ),
+        pytest.param(
+            CP(DF.SmartTapoPlug, ET.Tpap, https=True),
+            SmartProtocol,
+            TpapTransport,
+            id="smart-tpap-https",
+        ),
+        pytest.param(
+            CP(DF.SmartKasaSwitch, ET.Tpap, https=False),
+            SmartProtocol,
+            TpapTransport,
+            id="smart-kasa-tpap",
+        ),
+        pytest.param(
+            CP(DF.SmartTapoRobovac, ET.Tpap, https=True),
+            SmartProtocol,
+            TpapVacuumTransport,
+            id="vacuum-tpap",
+        ),
     ],
 )
 async def test_get_protocol(
     conn_params: DeviceConnectionParameters,
-    expected_protocol: type[BaseProtocol],
-    expected_transport: type[BaseTransport],
+    expected_protocol: type[BaseProtocol] | None,
+    expected_transport: type[BaseTransport] | None,
 ) -> None:
     """Test get_protocol returns the right protocol."""
     config = DeviceConfig("127.0.0.1", connection_type=conn_params)
-    protocol = get_protocol(config)
-    assert isinstance(protocol, expected_protocol)
-    assert isinstance(protocol._transport, expected_transport)
+    # TPAP routes are the same in strict mode, which try_connect_all uses
+    strict_modes = [False, True] if conn_params.encryption_type is ET.Tpap else [False]
+    for strict in strict_modes:
+        protocol = get_protocol(config, strict=strict)
+        if expected_protocol is None:
+            assert protocol is None
+            continue
+        assert type(protocol) is expected_protocol
+        assert type(protocol._transport) is expected_transport
 
 
 async def test_connect_iot_klap_dimmer_classification(mocker):
@@ -398,3 +482,23 @@ async def test_connect_iot_klap_dimmer_classification(mocker):
         assert not isinstance(dev, IotPlug) or isinstance(dev, IotDimmer)
     finally:
         await dev.disconnect()
+
+
+async def test_connect_iot_tpap_uses_sysinfo_class(mocker):
+    """IOT over TPAP picks the class from sysinfo, so strips get IotLightStrip."""
+    sysinfo = json.loads(load_fixture("iot", "KL420L5(US)_1.0_1.0.2.json"))
+    config = DeviceConfig(
+        "127.0.0.1",
+        credentials=Credentials("user", "pass"),
+        connection_type=CP(DF.IotSmartBulb, ET.Tpap, login_version=2, https=False),
+    )
+    query = mocker.patch("kasa.IotProtocol.query", return_value=sysinfo)
+    update = mocker.patch("kasa.iot.IotLightStrip.update")
+
+    dev = await connect(config=config)
+
+    assert isinstance(dev, IotLightStrip)
+    assert isinstance(dev.protocol._transport, TpapKasaTransport)
+    query.assert_called_once()
+    update.assert_called_once()
+    await dev.disconnect()
