@@ -30,7 +30,21 @@ merge = _merge_dict
 class IotModule(Module):
     """Base class implemention for all IOT modules."""
 
+    #: Modules whose data changes slowly are queried at most this often (seconds).
+    #: 0 queries the module on every update.
+    MINIMUM_UPDATE_INTERVAL_SECS = 0
+
     _device: IotDevice
+    _last_update_time: float | None = None
+
+    def _should_update(self, update_time: float) -> bool:
+        """Return True if the module should be queried in this update."""
+        return (
+            not self.MINIMUM_UPDATE_INTERVAL_SECS
+            or self._last_update_time is None
+            or (update_time - self._last_update_time)
+            >= self.MINIMUM_UPDATE_INTERVAL_SECS
+        )
 
     async def call(self, method: str, params: dict | None = None) -> dict:
         """Call the given method with the given parameters."""

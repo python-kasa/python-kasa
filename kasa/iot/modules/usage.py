@@ -10,6 +10,8 @@ from ..iotmodule import IotModule, merge
 class Usage(IotModule):
     """Baseclass for emeter/usage interfaces."""
 
+    MINIMUM_UPDATE_INTERVAL_SECS = 60
+
     def query(self) -> dict:
         """Return the base query."""
         now = datetime.now()

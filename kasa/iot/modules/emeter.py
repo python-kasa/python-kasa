@@ -12,6 +12,9 @@ from .usage import Usage
 class Emeter(Usage, EnergyInterface):
     """Emeter module."""
 
+    # The realtime readings change all the time, unlike the usage statistics.
+    MINIMUM_UPDATE_INTERVAL_SECS = 0
+
     async def _post_update_hook(self) -> None:
         self._supported = EnergyInterface.ModuleFeature.PERIODIC_STATS
         if (
