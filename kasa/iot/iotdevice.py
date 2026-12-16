@@ -103,77 +103,77 @@ class IotDevice(Device):
     and should be handled by the user of the library.
 
     Examples:
-        >>> import asyncio
-        >>> dev = IotDevice("127.0.0.1")
-        >>> asyncio.run(dev.update())
+    >>> import asyncio
+    >>> dev = IotDevice("127.0.0.1")
+    >>> asyncio.run(dev.update())
 
-        All devices provide several informational properties:
+    All devices provide several informational properties:
 
-        >>> dev.alias
-        Bedroom Lamp Plug
-        >>> dev.model
-        HS110
-        >>> dev.rssi
-        -71
-        >>> dev.mac
-        50:C7:BF:00:00:00
+    >>> dev.alias
+    Bedroom Lamp Plug
+    >>> dev.model
+    HS110
+    >>> dev.rssi
+    -71
+    >>> dev.mac
+    50:C7:BF:00:00:00
 
-        Some information can also be changed programmatically:
+    Some information can also be changed programmatically:
 
-        >>> asyncio.run(dev.set_alias("new alias"))
-        >>> asyncio.run(dev.set_mac("01:23:45:67:89:ab"))
-        >>> asyncio.run(dev.update())
-        >>> dev.alias
-        new alias
-        >>> dev.mac
-        01:23:45:67:89:ab
+    >>> asyncio.run(dev.set_alias("new alias"))
+    >>> asyncio.run(dev.set_mac("01:23:45:67:89:ab"))
+    >>> asyncio.run(dev.update())
+    >>> dev.alias
+    new alias
+    >>> dev.mac
+    01:23:45:67:89:ab
 
-        When initialized using discovery or using a subclass,
-        you can check the type of the device:
+    When initialized using discovery or using a subclass,
+    you can check the type of the device:
 
-        >>> dev.device_type
-        <DeviceType.Plug: 'plug'>
+    >>> dev.device_type
+    <DeviceType.Plug: 'plug'>
 
-        You can also get the hardware and software as a dict,
-        or access the full device response:
+    You can also get the hardware and software as a dict,
+    or access the full device response:
 
-        >>> dev.hw_info
-        {'sw_ver': '1.2.5 Build 171213 Rel.101523',
-         'hw_ver': '1.0',
-         'mac': '01:23:45:67:89:ab',
-         'type': 'IOT.SMARTPLUGSWITCH',
-         'hwId': '00000000000000000000000000000000',
-         'fwId': '00000000000000000000000000000000',
-         'oemId': '00000000000000000000000000000000',
-         'dev_name': 'Wi-Fi Smart Plug With Energy Monitoring'}
-        >>> dev.sys_info
+    >>> dev.hw_info
+    {'sw_ver': '1.2.5 Build 171213 Rel.101523',
+     'hw_ver': '1.0',
+     'mac': '01:23:45:67:89:ab',
+     'type': 'IOT.SMARTPLUGSWITCH',
+     'hwId': '00000000000000000000000000000000',
+     'fwId': '00000000000000000000000000000000',
+     'oemId': '00000000000000000000000000000000',
+     'dev_name': 'Wi-Fi Smart Plug With Energy Monitoring'}
+    >>> dev.sys_info
 
-        All devices can be turned on and off:
+    All devices can be turned on and off:
 
-        >>> asyncio.run(dev.turn_off())
-        >>> asyncio.run(dev.turn_on())
-        >>> asyncio.run(dev.update())
-        >>> dev.is_on
-        True
+    >>> asyncio.run(dev.turn_off())
+    >>> asyncio.run(dev.turn_on())
+    >>> asyncio.run(dev.update())
+    >>> dev.is_on
+    True
 
-        Some devices provide energy consumption meter,
-        and regular update will already fetch some information:
+    Some devices provide energy consumption meter,
+    and regular update will already fetch some information:
 
-        >>> Module.Energy in dev.modules
-        True
-        >>> energy = dev.modules[Module.Energy]
-        >>> energy.status
-        <EmeterStatus power=0.928511 voltage=231.067823 current=0.014937 total=55.139>
-        >>> energy.consumption_today
-        >>> energy.consumption_this_month
+    >>> Module.Energy in dev.modules
+    True
+    >>> energy = dev.modules[Module.Energy]
+    >>> energy.status
+    <EmeterStatus power=0.928511 voltage=231.067823 current=0.014937 total=55.139>
+    >>> energy.consumption_today
+    >>> energy.consumption_this_month
 
-        You can also query the historical data (note that these needs to be awaited),
-        keyed with month/day:
+    You can also query the historical data (note that these needs to be awaited),
+    keyed with month/day:
 
-        >>> asyncio.run(energy.get_monthly_stats(year=2016))
-        {11: 1.089, 12: 1.582}
-        >>> asyncio.run(energy.get_daily_stats(year=2016, month=11))
-        {24: 0.026, 25: 0.109}
+    >>> asyncio.run(energy.get_monthly_stats(year=2016))
+    {11: 1.089, 12: 1.582}
+    >>> asyncio.run(energy.get_daily_stats(year=2016, month=11))
+    {24: 0.026, 25: 0.109}
 
     """
 

@@ -29,19 +29,19 @@ class IotPlug(IotDevice):
     and should be handled by the user of the library.
 
     Examples:
-        >>> import asyncio
-        >>> plug = IotPlug("127.0.0.1")
-        >>> asyncio.run(plug.update())
-        >>> plug.alias
-        Bedroom Lamp Plug
+    >>> import asyncio
+    >>> plug = IotPlug("127.0.0.1")
+    >>> asyncio.run(plug.update())
+    >>> plug.alias
+    Bedroom Lamp Plug
 
-        Setting the LED state:
+    Setting the LED state:
 
-        >>> led = plug.modules[Module.Led]
-        >>> asyncio.run(led.set_led(True))
-        >>> asyncio.run(plug.update())
-        >>> led.led
-        True
+    >>> led = plug.modules[Module.Led]
+    >>> asyncio.run(led.set_led(True))
+    >>> asyncio.run(plug.update())
+    >>> led.led
+    True
 
     For more examples, see the :class:`Device` class.
     """

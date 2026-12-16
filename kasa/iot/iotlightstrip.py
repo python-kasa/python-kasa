@@ -19,28 +19,28 @@ class IotLightStrip(IotBulb):
     This class extends :class:`IotBulb` interface.
 
     Examples:
-        >>> import asyncio
-        >>> strip = IotLightStrip("127.0.0.1")
-        >>> asyncio.run(strip.update())
-        >>> print(strip.alias)
-        Bedroom Lightstrip
+    >>> import asyncio
+    >>> strip = IotLightStrip("127.0.0.1")
+    >>> asyncio.run(strip.update())
+    >>> print(strip.alias)
+    Bedroom Lightstrip
 
-        Getting the length of the strip:
+    Getting the length of the strip:
 
-        >>> strip.length
-        16
+    >>> strip.length
+    16
 
-        Currently active effect, its brightness and the available effects:
+    Currently active effect, its brightness and the available effects:
 
-        >>> light_effect = strip.modules[Module.LightEffect]
-        >>> light_effect.effect
-        'Off'
-        >>> light_effect.brightness
-        100
-        >>> light_effect.effect_list
-        ['Off', 'Aurora', 'Bubbling Cauldron', 'Candy Cane', 'Christmas',
-         'Flicker', 'Hanukkah', 'Haunted Mansion', 'Icicle', 'Lightning',
-         'Ocean', 'Rainbow', 'Raindrop', 'Spring', 'Valentines']
+    >>> light_effect = strip.modules[Module.LightEffect]
+    >>> light_effect.effect
+    'Off'
+    >>> light_effect.brightness
+    100
+    >>> light_effect.effect_list
+    ['Off', 'Aurora', 'Bubbling Cauldron', 'Candy Cane', 'Christmas',
+     'Flicker', 'Hanukkah', 'Haunted Mansion', 'Icicle', 'Lightning',
+     'Ocean', 'Rainbow', 'Raindrop', 'Spring', 'Valentines']
 
     .. note::
         The device supports some features that are not currently implemented,
