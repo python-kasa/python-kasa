@@ -57,7 +57,7 @@ dev = [
   "pytest-xdist>=3.8.0",
   "pytest-socket>=0.8.1",
   "ruff>=0.17.7",
-  "uv>=0.13.12",
+  "uv>=0.13.16",
 ]
 docs = [
     "sphinx_rtd_theme~=3.1",
