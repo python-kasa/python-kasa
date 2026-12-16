@@ -111,7 +111,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias
 from warnings import warn
 
 from .credentials import Credentials as _Credentials
@@ -168,6 +168,15 @@ class DeviceInfo:
     firmware_build: str | None
     requires_auth: bool
     region: str | None
+
+
+class _DeprecatedCallable(NamedTuple):
+    """Replacement for a deprecated attribute."""
+
+    call: Callable[[Any], Any]
+    replacement: str
+    # The call gets the device itself if there is no module
+    module: ModuleName | None = None
 
 
 class Device(ABC):
@@ -446,7 +455,13 @@ class Device(ABC):
     @property
     @abstractmethod
     def device_id(self) -> str:
-        """Return the device id."""
+        """Return a unique identifier for the device.
+
+        The identifier is unique across all devices supported by the library,
+        but it is not necessarily the id reported by the device itself.
+        For iot devices, the id reported by the device is available as
+        ``deviceId`` in :attr:`~kasa.Device.sys_info`.
+        """
 
     @property
     @abstractmethod
@@ -469,11 +484,6 @@ class Device(ABC):
             raise KasaException(f"Duplicate feature id {feature.id}")
         assert feature.id is not None  # TODO: hack for typing # noqa: S101
         self._features[feature.id] = feature
-
-    @property
-    @abstractmethod
-    def has_emeter(self) -> bool:
-        """Return if the device has emeter."""
 
     @property
     @abstractmethod
@@ -551,40 +561,45 @@ class Device(ABC):
         return None
 
     def _get_deprecated_callable_attribute(self, name: str) -> Any | None:
-        vals: dict[str, tuple[ModuleName, Callable[[Any], Any], str]] = {
-            "is_dimmable": (
-                Module.Light,
+        vals = {
+            "is_dimmable": _DeprecatedCallable(
                 lambda c: c.has_feature("brightness"),
                 'light_module.has_feature("brightness")',
-            ),
-            "is_color": (
                 Module.Light,
+            ),
+            "is_color": _DeprecatedCallable(
                 lambda c: c.has_feature("hsv"),
                 'light_module.has_feature("hsv")',
-            ),
-            "is_variable_color_temp": (
                 Module.Light,
+            ),
+            "is_variable_color_temp": _DeprecatedCallable(
                 lambda c: c.has_feature("color_temp"),
                 'light_module.has_feature("color_temp")',
-            ),
-            "valid_temperature_range": (
                 Module.Light,
+            ),
+            "valid_temperature_range": _DeprecatedCallable(
                 lambda c: c._deprecated_valid_temperature_range(),
                 'minimum and maximum value of get_feature("color_temp")',
-            ),
-            "has_effects": (
                 Module.Light,
+            ),
+            "has_effects": _DeprecatedCallable(
                 lambda c: Module.LightEffect in c._device.modules,
                 "Module.LightEffect in device.modules",
+                Module.Light,
+            ),
+            "has_emeter": _DeprecatedCallable(
+                lambda d: Module.Energy in d.modules,
+                "Module.Energy in device.modules",
             ),
         }
-        if mod_call_msg := vals.get(name):
-            mod, call, msg = mod_call_msg
-            msg = f"{name} is deprecated, use: {msg} instead"
+        if deprecated := vals.get(name):
+            msg = f"{name} is deprecated, use: {deprecated.replacement} instead"
             warn(msg, DeprecationWarning, stacklevel=2)
-            if (module := self.modules.get(mod)) is None:
+            if deprecated.module is None:
+                return deprecated.call(self)
+            if (module := self.modules.get(deprecated.module)) is None:
                 raise AttributeError(f"Device has no attribute {name!r}")
-            return call(module)
+            return deprecated.call(module)
 
         return None
 

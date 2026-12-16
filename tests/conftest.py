@@ -145,17 +145,29 @@ def dummy_protocol():
         yield protocol
 
 
-def pytest_configure() -> None:
+def pytest_configure(config: pytest.Config) -> None:
     pytest.fixtures_missing_methods = {}  # type: ignore[attr-defined]
+    if not config.pluginmanager.hasplugin("xdist"):
+        config.addinivalue_line(
+            "markers", "xdist_group(name): run the group on one pytest-xdist worker"
+        )
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     fixtures_missing: dict = getattr(pytest, "fixtures_missing_methods", {})
+    workeroutput = getattr(session.config, "workeroutput", None)
+    if workeroutput is not None:
+        # On a pytest-xdist worker, hand the findings to the controller,
+        # which reports them for all workers at once.
+        workeroutput["fixtures_missing_methods"] = {
+            fixture: sorted(methods) for fixture, methods in fixtures_missing.items()
+        }
+        return
     if not fixtures_missing:
         return
     msg = "\n"
     for fixture, methods in sorted(fixtures_missing.items()):
-        method_list = ", ".join(methods)
+        method_list = ", ".join(sorted(methods))
         msg += f"Fixture {fixture} missing: {method_list}\n"
 
     warnings.warn(
@@ -164,7 +176,21 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     )
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: object, error: object) -> None:
+    """Collect the missing methods a pytest-xdist worker found."""
+    fixtures_missing: dict = getattr(pytest, "fixtures_missing_methods", {})
+    workeroutput: dict = getattr(node, "workeroutput", {})
+    for fixture, methods in workeroutput.get("fixtures_missing_methods", {}).items():
+        fixtures_missing.setdefault(fixture, set()).update(methods)
+
+
+def pytest_addoption(
+    parser: pytest.Parser, pluginmanager: pytest.PytestPluginManager
+) -> None:
+    if not pluginmanager.hasplugin("xdist"):
+        # addopts passes --dist=loadgroup, so accept it without pytest-xdist
+        parser.addoption("--dist", default="no", help="ignored without pytest-xdist")
     parser.addoption(
         "--ip", action="store", default=None, help="run against device on given ip"
     )

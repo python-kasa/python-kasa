@@ -225,6 +225,7 @@ class IotBulb(IotDevice):
 
     async def _initialize_modules(self) -> None:
         """Initialize modules not added in init."""
+        self.add_module(Module.Energy, Emeter(self, self.emeter_type))
         await super()._initialize_modules()
         self.add_module(
             Module.IotSchedule, Schedule(self, "smartlife.iot.common.schedule")
@@ -234,7 +235,6 @@ class IotBulb(IotDevice):
             Module.IotAntitheft, Antitheft(self, "smartlife.iot.common.anti_theft")
         )
         self.add_module(Module.Time, Time(self, "smartlife.iot.common.timesetting"))
-        self.add_module(Module.Energy, Emeter(self, self.emeter_type))
         self.add_module(Module.IotCountdown, Countdown(self, "countdown"))
         self.add_module(Module.IotCloud, Cloud(self, "smartlife.iot.common.cloud"))
         self.add_module(Module.Light, Light(self, self.LIGHT_SERVICE))
@@ -524,12 +524,6 @@ class IotBulb(IotDevice):
         :param int transition: transition in milliseconds.
         """
         return await self._set_light_state({"on_off": 1}, transition=transition)
-
-    @property  # type: ignore
-    @requires_update
-    def has_emeter(self) -> bool:
-        """Return that the bulb has an emeter."""
-        return True
 
     async def set_alias(self, alias: str) -> dict:
         """Set the device name (alias).

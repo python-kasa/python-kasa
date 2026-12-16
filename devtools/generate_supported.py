@@ -62,6 +62,7 @@ def _fn(key: str) -> str:
 # with the reason shown in SUPPORTED.md
 UNSUPPORTED_VERSIONS = {
     "smart/EP25(US)_2.6_1.4.1.json": "TPAP encryption",
+    "smart/HS200(US)_5.26_1.4.0.json": "TPAP encryption",
     "smart/KP125M(US)_1.0_1.4.1.json": "TPAP encryption",
     "smart/P110(EU)_1.0_1.4.0.json": "TPAP encryption",
     "smart/P110M(FR)_1.0_1.4.1.json": "TPAP encryption",
