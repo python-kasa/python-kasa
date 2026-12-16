@@ -109,17 +109,17 @@ class SmartDevice(Device):
         can't be created to avoid spamming the logs on every update.
         """
         changed = False
-        if (
-            child_component_list := child_device_components_resp.get(
-                "child_component_list"
-            )
-        ) is None:
-            # Some hubs intermittently return the component list without the
-            # list itself, e.g. an H200 without children. Keep the known children
-            # instead of deleting them, the next update will reconcile.
+        child_device_list = child_device_resp.get("child_device_list")
+        child_component_list = child_device_components_resp.get("child_component_list")
+        if child_device_list is None or child_component_list is None:
+            # Some hubs intermittently return the device or component list
+            # responses without the list itself, e.g. an H200 without children.
+            # Keep the known children instead of deleting them, the next update
+            # will reconcile.
             _LOGGER.debug(
-                "No child component list for device %s, response: %s",
+                "No child device or component list for device %s, responses: %s, %s",
                 self.host,
+                child_device_resp,
                 child_device_components_resp,
             )
             return changed
@@ -131,7 +131,7 @@ class SmartDevice(Device):
         child_ids: set[str] = set()
         existing_child_ids = set(self._children.keys())
 
-        for info in child_device_resp["child_device_list"]:
+        for info in child_device_list:
             if (child_id := info.get("device_id")) and (
                 child_components := smart_children_components.get(child_id)
             ):
@@ -258,7 +258,7 @@ class SmartDevice(Device):
                 child_info, self._last_update["get_child_device_component_list"]
             )
 
-            for info in child_info["child_device_list"]:
+            for info in child_info.get("child_device_list", []):
                 child_id = info.get("device_id")
                 if child_id not in self._children:
                     # _create_delete_children has already logged a message

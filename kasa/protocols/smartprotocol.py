@@ -390,14 +390,13 @@ class SmartProtocol(BaseProtocol):
             return
 
         response_list_name = next(
-            iter(
-                [
-                    key
-                    for key in response_result
-                    if isinstance(response_result[key], list)
-                ]
-            )
+            (key for key in response_result if isinstance(response_result[key], list)),
+            None,
         )
+        # Some devices, e.g. an H200 hub without children, return start_index
+        # and sum without the list itself, so there is nothing to paginate.
+        if response_list_name is None:
+            return
         while (list_length := len(response_result[response_list_name])) < list_sum:
             request = self._get_list_request(method, params, list_length)
             response = await self._execute_query(
