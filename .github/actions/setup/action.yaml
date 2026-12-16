@@ -15,7 +15,7 @@ runs:
   steps:
     - name: Setup uv
       id: setup-uv
-      uses: astral-sh/setup-uv@v10.3.2
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: true
         version-file: uv.lock

@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "git-cliff==2.14.2",
-#   "packaging==26.3",
+#   "packaging==26.4",
 # ]
 # ///
 """Release tooling, see RELEASING.md.

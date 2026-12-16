@@ -11,4 +11,4 @@ runs:
     - name: Check Packages
       id: check-packages
       shell: bash
-      run: uvx --with packaging==26.2 twine==7.0.0 check --strict dist/*
+      run: uvx --with packaging==26.4 twine==7.0.0 check --strict dist/*
