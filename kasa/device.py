@@ -137,8 +137,10 @@ class WifiNetwork:
     """Wifi network container."""
 
     ssid: str
-    # This is available on both netif and on softaponboarding
-    key_type: int | None = None
+    # This is available on both netif and on softaponboarding. SMART devices
+    # report a name such as "wpa2_psk".
+    # This is available on both netif and on softaponboarding.
+    # SMART devices report a name such as "wpa2_psk".
     # These are available only on softaponboarding
     cipher_type: int | None = None
     channel: int | None = None
