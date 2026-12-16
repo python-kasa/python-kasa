@@ -699,6 +699,53 @@ async def test_no_method_returned_multiple(
     assert "No method key in response" not in caplog.text
 
 
+@pytest.mark.xdist_group(name="caplog")
+async def test_no_method_returned_multiple_is_redacted(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Test the error log for a response without method redacts device data."""
+    caplog.set_level(logging.WARNING, logger="kasa")
+    req = {
+        "getDeviceInfo": {"device_info": {"name": ["basic_info", "info"]}},
+        "getAppComponentList": {"app_component": {"name": "app_component_list"}},
+    }
+    res = {
+        "result": {
+            "responses": [
+                {
+                    "method": "getDeviceInfo",
+                    "result": {
+                        "device_info": {"basic_info": {"mac": "AA-BB-CC-DD-EE-FF"}}
+                    },
+                    "error_code": 0,
+                },
+                {
+                    "result": {
+                        "app_component": {"app_component_list": []},
+                        "latitude": 523456,
+                        "device_id": "0123456789ABCDEF",
+                    },
+                    "error_code": 0,
+                },
+            ]
+        },
+        "error_code": 0,
+    }
+
+    transport = FakeSmartCamTransport(
+        {},
+        "dummy-name",
+        components_not_included=True,
+    )
+    protocol = SmartProtocol(transport=transport)
+    mocker.patch.object(protocol._transport, "send", return_value=res)
+    await protocol.query(req)
+    assert "No method key in response" in caplog.text
+    assert "DD-EE-FF" not in caplog.text
+    assert "523456" not in caplog.text
+    assert "0123456789ABCDEF" not in caplog.text
+
+
 async def test_no_multiple_methods(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
