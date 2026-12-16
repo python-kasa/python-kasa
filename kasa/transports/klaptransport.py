@@ -76,6 +76,7 @@ ONE_DAY_SECONDS = 86400
 SESSION_EXPIRE_BUFFER_SECONDS = 60 * 20
 
 PACK_SIGNED_LONG = struct.Struct(">l").pack
+MAX_SIGNED_LONG = 2**31 - 1
 
 
 def _sha256(payload: bytes) -> bytes:
@@ -355,7 +356,14 @@ class KlapTransport(BaseTransport):
 
     async def send(self, request: str) -> Generator[Future, None, dict[str, str]]:  # type: ignore[override]
         """Send the request."""
-        if not self._handshake_done or self._handshake_session_expired():
+        if (
+            not self._handshake_done
+            or self._handshake_session_expired()
+            or (
+                self._encryption_session is not None
+                and self._encryption_session.seq_exhausted
+            )
+        ):
             await self.perform_handshake()
 
         # Check for mypy
@@ -527,6 +535,15 @@ class KlapEncryptionSession:
         iv_seq = self._iv + PACK_SIGNED_LONG(self._seq)
         cbc = modes.CBC(iv_seq)
         self._cipher = Cipher(self._aes, cbc)
+
+    @property
+    def seq_exhausted(self) -> bool:
+        """Return whether the sequence number cannot be incremented any more.
+
+        The sequence number is sent as a signed 32 bit integer, so a session
+        that started close to the maximum runs out and needs a new handshake.
+        """
+        return self._seq >= MAX_SIGNED_LONG
 
     def encrypt(self, msg: bytes | str) -> tuple[bytes, int]:
         """Encrypt the data and increment the sequence number."""
