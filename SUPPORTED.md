@@ -98,6 +98,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
 - **HS200**
   - Hardware: 1.0 (US) / Firmware: 1.2.6
   - Hardware: 2.0 (US) / Firmware: 1.5.7
+  - Hardware: 3.0 (US) / Firmware: 1.1.4
   - Hardware: 3.0 (US) / Firmware: 1.1.5
   - Hardware: 5.0 (US) / Firmware: 1.0.11
   - Hardware: 5.0 (US) / Firmware: 1.0.2
@@ -162,6 +163,7 @@ Some newer Kasa devices require authentication. These are marked with [^1] in th
 - **KL135**
   - Hardware: 1.0 (US) / Firmware: 1.0.15
   - Hardware: 1.0 (US) / Firmware: 1.0.6
+  - Hardware: 2.6 (US) / Firmware: 1.0.9
 - **KL50**
   - Hardware: 1.0 (US) / Firmware: 1.1.13
 - **KL60**
@@ -354,6 +356,7 @@ All Tapo devices require authentication.<br>Hub-Connected Devices may work acros
   - Hardware: 2.0 (US) / Firmware: 1.0.11
 - **C325WB**
   - Hardware: 1.0 (EU) / Firmware: 1.1.17
+  - Hardware: 1.0 (EU) / Firmware: 1.4.4
 - **C460**
   - Hardware: 1.0 (CA) / Firmware: 1.2.0
 - **C520WS**

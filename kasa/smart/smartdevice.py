@@ -274,9 +274,6 @@ class SmartDevice(Device):
 
     async def update(self, update_children: bool = True) -> None:
         """Update the device."""
-        if self.credentials is None and self.credentials_hash is None:
-            raise AuthenticationError("Tapo plug requires authentication.")
-
         first_update = self._last_update_time is None
         now = time.monotonic()
         self._last_update_time = now
@@ -714,11 +711,6 @@ class SmartDevice(Device):
         ssid = self._info.get("ssid")
         ssid = base64.b64decode(ssid).decode() if ssid else "No SSID"
         return ssid
-
-    @property
-    def has_emeter(self) -> bool:
-        """Return if the device has emeter."""
-        return Module.Energy in self.modules
 
     @property
     def is_on(self) -> bool:

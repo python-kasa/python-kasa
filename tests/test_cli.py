@@ -33,6 +33,7 @@ from kasa.cli.device import (
     toggle,
     update_credentials,
 )
+from kasa.cli.lazygroup import LazyGroup
 from kasa.cli.light import (
     brightness,
     effect,
@@ -1584,3 +1585,10 @@ def test_echo_prints_non_string_messages(capsys):
     _echo(1)
 
     assert capsys.readouterr().out == "1\n"
+
+
+def test_lazy_load_non_command():
+    """Test that lazy loading an object that isn't a command raises."""
+    group = LazyGroup(lazy_subcommands={"echo": "common"})
+    with pytest.raises(ValueError, match="non-command object"):
+        group.get_command(None, "echo")

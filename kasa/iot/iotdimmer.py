@@ -57,12 +57,13 @@ class IotDimmer(IotPlug):
     >>> import asyncio
     >>> dimmer = IotDimmer("192.168.1.105")
     >>> asyncio.run(dimmer.turn_on())
-    >>> dimmer.brightness
+    >>> light = dimmer.modules[Module.Light]
+    >>> light.brightness
     25
 
-    >>> asyncio.run(dimmer.set_brightness(50))
+    >>> asyncio.run(light.set_brightness(50))
     >>> asyncio.run(dimmer.update())
-    >>> dimmer.brightness
+    >>> light.brightness
     50
 
     Refer to :class:`IotPlug` for the full API.

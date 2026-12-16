@@ -121,7 +121,7 @@ class IotStrip(IotDevice):
         self.add_module(Module.IotCountdown, Countdown(self, "countdown"))
         self.add_module(Module.Led, Led(self, "system"))
         self.add_module(Module.IotCloud, Cloud(self, "cnCloud"))
-        if self.has_emeter:
+        if "ENE" in self._legacy_features:
             _LOGGER.debug(
                 "The device has emeter, querying its information along sysinfo"
             )
@@ -344,7 +344,7 @@ class IotStripPlug(IotPlug):
 
     async def _initialize_modules(self) -> None:
         """Initialize modules not added in init."""
-        if self.has_emeter:
+        if "ENE" in self._legacy_features:
             self.add_module(Module.Energy, Emeter(self, self.emeter_type))
         self.add_module(Module.IotUsage, Usage(self, "schedule"))
         self.add_module(Module.IotAntitheft, Antitheft(self, "anti_theft"))

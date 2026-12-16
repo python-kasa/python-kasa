@@ -132,12 +132,8 @@ class IotDevice(Device):
         When initialized using discovery or using a subclass,
         you can check the type of the device:
 
-        >>> dev.is_bulb
-        False
-        >>> dev.is_strip
-        False
-        >>> dev.is_plug
-        True
+        >>> dev.device_type
+        <DeviceType.Plug: 'plug'>
 
         You can also get the hardware and software as a dict,
         or access the full device response:
@@ -164,19 +160,20 @@ class IotDevice(Device):
         Some devices provide energy consumption meter,
         and regular update will already fetch some information:
 
-        >>> dev.has_emeter
+        >>> Module.Energy in dev.modules
         True
-        >>> dev.emeter_realtime
+        >>> energy = dev.modules[Module.Energy]
+        >>> energy.status
         <EmeterStatus power=0.928511 voltage=231.067823 current=0.014937 total=55.139>
-        >>> dev.emeter_today
-        >>> dev.emeter_this_month
+        >>> energy.consumption_today
+        >>> energy.consumption_this_month
 
         You can also query the historical data (note that these needs to be awaited),
         keyed with month/day:
 
-        >>> asyncio.run(dev.get_emeter_monthly(year=2016))
+        >>> asyncio.run(energy.get_monthly_stats(year=2016))
         {11: 1.089, 12: 1.582}
-        >>> asyncio.run(dev.get_emeter_daily(year=2016, month=11))
+        >>> asyncio.run(energy.get_daily_stats(year=2016, month=11))
         {24: 0.026, 25: 0.109}
 
     """
@@ -245,13 +242,6 @@ class IotDevice(Device):
 
         return request
 
-    def _verify_emeter(self) -> None:
-        """Raise an exception if there is no emeter."""
-        if not self.has_emeter:
-            raise KasaException("Device has no emeter")
-        if self.emeter_type not in self._last_update:
-            raise KasaException("update() required prior accessing emeter")
-
     async def _query_helper(
         self,
         target: str,
@@ -298,12 +288,6 @@ class IotDevice(Device):
         """Return a set of features that the device supports."""
         return self._features
 
-    @property  # type: ignore
-    @requires_update
-    def has_emeter(self) -> bool:
-        """Return True if device has an energy meter."""
-        return "ENE" in self._legacy_features
-
     async def get_sys_info(self) -> dict[str, Any]:
         """Retrieve system information."""
         return await self._query_helper("system", "get_sysinfo")
@@ -339,7 +323,7 @@ class IotDevice(Device):
 
     async def _initialize_modules(self) -> None:
         """Initialize modules not added in init."""
-        if self.has_emeter:
+        if "ENE" in self._legacy_features:
             _LOGGER.debug(
                 "The device has emeter, querying its information along sysinfo"
             )
