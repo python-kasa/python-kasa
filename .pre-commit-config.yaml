@@ -22,7 +22,7 @@ repos:
       - "--indent=4"
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.17.6
+  rev: v0.17.7
   hooks:
     - id: ruff
       args: [--fix, --exit-non-zero-on-fix]
