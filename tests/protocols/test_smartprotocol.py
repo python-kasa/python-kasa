@@ -281,6 +281,155 @@ async def test_smart_device_multiple_request_timeout_single_requests(
     assert send_mock.call_count == 3
 
 
+def _batch_response(methods) -> dict:
+    return {
+        "result": {
+            "responses": [
+                {"method": method, "result": {"great": "success"}, "error_code": 0}
+                for method in methods
+            ]
+        },
+        "error_code": 0,
+    }
+
+
+async def test_smart_device_multiple_request_timeout_answered_batch_keeps_batching(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture
+) -> None:
+    """Test that a timeout on a batch answered before keeps batching.
+
+    The device has shown it answers this batch, so the timeout is a network
+    problem and batching must stay on once the network is back.
+    """
+    requests = {f"get_method_{i}": {"foo": "bar"} for i in range(3)}
+    send_mock = mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        side_effect=[
+            _batch_response(requests),
+            TimeoutError("Simulated timeout"),
+            _batch_response(requests),
+        ],
+    )
+    mocker.patch("asyncio.sleep")
+    dummy_protocol._multi_request_batch_size = 5
+    await dummy_protocol.query(requests, retry_count=1)
+    resp = await dummy_protocol.query(requests, retry_count=1)
+    assert resp == {method: {"great": "success"} for method in requests}
+    assert dummy_protocol._multi_request_batch_size == 5
+    assert send_mock.call_count == 3
+    for call in send_mock.call_args_list:
+        assert json.loads(call.args[0])["method"] == "multipleRequest"
+
+
+async def test_smart_device_multiple_request_timeout_answered_batch_gives_up(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture
+) -> None:
+    """Test that repeated timeouts on an answered batch raise and keep batching."""
+    requests = {f"get_method_{i}": {"foo": "bar"} for i in range(3)}
+    send_mock = mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        side_effect=[
+            _batch_response(requests),
+            *[TimeoutError("Simulated timeout")] * 3,
+        ],
+    )
+    mocker.patch("asyncio.sleep")
+    dummy_protocol._multi_request_batch_size = 5
+    await dummy_protocol.query(requests, retry_count=2)
+    with pytest.raises(TimeoutError):
+        await dummy_protocol.query(requests, retry_count=2)
+    assert dummy_protocol._multi_request_batch_size == 5
+    # The answered batch + the first try and two retries of the second query
+    assert send_mock.call_count == 4
+
+
+async def test_smart_device_multiple_request_timeout_new_mix_of_answered_methods(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture
+) -> None:
+    """Test that a batch of methods each answered before keeps batching.
+
+    Which modules a poll queries varies, so a batch can be a new mix of methods
+    the device has all answered in earlier batches.
+    """
+    first = {f"get_method_{i}": {"foo": "bar"} for i in range(3)}
+    second = {"get_method_0": {"foo": "bar"}, "get_method_2": {"foo": "bar"}}
+    mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        side_effect=[
+            _batch_response(first),
+            TimeoutError("Simulated timeout"),
+            _batch_response(second),
+        ],
+    )
+    mocker.patch("asyncio.sleep")
+    dummy_protocol._multi_request_batch_size = 5
+    await dummy_protocol.query(first, retry_count=1)
+    resp = await dummy_protocol.query(second, retry_count=1)
+    assert resp == {method: {"great": "success"} for method in second}
+    assert dummy_protocol._multi_request_batch_size == 5
+
+
+async def test_smart_device_multiple_request_timeout_with_unanswered_method(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture
+) -> None:
+    """Test that a batch with a method never answered in a batch still falls back.
+
+    This is the P300 case: an answered batch first, then a batch the device
+    never answers.
+    """
+    first = {f"get_method_{i}": {"foo": "bar"} for i in range(3)}
+    second = {"get_method_0": {"foo": "bar"}, "get_new_method": {"foo": "bar"}}
+    send_mock = mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        side_effect=[
+            _batch_response(first),
+            TimeoutError("Simulated timeout"),
+            *[
+                {"method": method, "result": {"great": "success"}, "error_code": 0}
+                for method in second
+            ],
+        ],
+    )
+    mocker.patch("asyncio.sleep")
+    dummy_protocol._multi_request_batch_size = 5
+    await dummy_protocol.query(first, retry_count=1)
+    resp = await dummy_protocol.query(second, retry_count=1)
+    assert resp == {method: {"great": "success"} for method in second}
+    assert dummy_protocol._multi_request_batch_size == 1
+    assert send_mock.call_count == 4
+
+
+async def test_smart_device_multiple_request_timeout_after_error_response(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture
+) -> None:
+    """Test that a batch answered with an error code does not count as answered."""
+    requests = {f"get_method_{i}": {"foo": "bar"} for i in range(3)}
+    single_responses = [
+        {"method": method, "result": {"great": "success"}, "error_code": 0}
+        for method in requests
+    ]
+    mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        side_effect=[
+            {"error_code": SmartErrorCode.PARAMS_ERROR.value},
+            TimeoutError("Simulated timeout"),
+            *single_responses,
+        ],
+    )
+    mocker.patch("asyncio.sleep")
+    dummy_protocol._multi_request_batch_size = 5
+    with pytest.raises(DeviceError):
+        await dummy_protocol.query(requests, retry_count=1)
+    resp = await dummy_protocol.query(requests, retry_count=1)
+    assert resp == {method: {"great": "success"} for method in requests}
+    assert dummy_protocol._multi_request_batch_size == 1
+
+
 async def test_smart_device_multiple_request_child_lists_timeout(
     dummy_protocol: SmartProtocol, mocker: MockerFixture
 ) -> None:

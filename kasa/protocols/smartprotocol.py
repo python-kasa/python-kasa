@@ -121,6 +121,10 @@ class SmartProtocol(BaseProtocol):
         )
         self._redact_data = True
         self._method_missing_logged = False
+        # Methods sent in a batch that the device answered without an error code
+        # on the batch. A timeout on a batch of such methods is a network
+        # problem, not a batch the device cannot handle.
+        self._batch_answered_methods: set[str] = set()
 
     def get_smart_request(self, method: str, params: dict | None = None) -> str:
         """Get a request message as a string."""
@@ -228,6 +232,7 @@ class SmartProtocol(BaseProtocol):
             multi_requests = []
         for batch_num, i in enumerate(range(0, len(multi_requests), step)):
             requests_step = multi_requests[i : i + step]
+            batch_methods = {request["method"] for request in requests_step}
 
             smart_params = {"requests": requests_step}
             smart_request = self.get_smart_request(smart_method, smart_params)
@@ -243,6 +248,13 @@ class SmartProtocol(BaseProtocol):
                 response_step = await self._transport.send(smart_request)
             except TimeoutError as ex:
                 if self.REQUIRES_MULTIREQUESTS:
+                    raise
+                if batch_methods <= self._batch_answered_methods:
+                    _LOGGER.debug(
+                        "%s timed out on methods it answered in a batch before, "
+                        "keeping multi requests",
+                        self._host,
+                    )
                     raise
                 # P300 does not respond to some batched requests (e.g. both child
                 # list requests together) so disable batching.
@@ -280,6 +292,8 @@ class SmartProtocol(BaseProtocol):
                         "JSON Decode failure, multi requests disabled"
                     ) from ex
                 raise ex
+            if not self.REQUIRES_MULTIREQUESTS:
+                self._batch_answered_methods |= batch_methods
 
             responses = response_step["result"]["responses"]
             for response in responses:
