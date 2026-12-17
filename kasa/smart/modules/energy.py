@@ -81,7 +81,9 @@ class Energy(SmartModule, EnergyInterface):
     def optional_response_keys(self) -> list[str]:
         """Return optional response keys for the module."""
         if self.supported_version > 1:
-            return ["get_energy_usage", "get_current_power"]
+            # Some P410M firmware answers get_emeter_data with invalid JSON,
+            # so keep the module working on the other two queries (#1758).
+            return ["get_energy_usage", "get_current_power", "get_emeter_data"]
         return []
 
     @property
