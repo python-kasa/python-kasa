@@ -395,7 +395,7 @@ async def test_light_preset_save(dev: Device, mocker: MockerFixture) -> None:
 
 @temp_control_smart
 async def test_thermostat(dev: Device, mocker: MockerFixture) -> None:
-    """Test saving a new preset value."""
+    """Test the thermostat interface."""
     therm_mod = next(get_parent_and_child_modules(dev, Module.Thermostat))
     assert therm_mod
 
@@ -408,6 +408,12 @@ async def test_thermostat(dev: Device, mocker: MockerFixture) -> None:
     assert temp_control
     max_temp = temp_control.maximum_target_temperature
     await therm_mod.set_target_temperature(max_temp)
+    await dev.update()
+    assert therm_mod.state is False
+    assert therm_mod.mode is ThermostatState.Off
+    assert therm_mod.target_temperature == max_temp
+
+    await therm_mod.set_state(True)
     await dev.update()
     assert therm_mod.state is True
     assert therm_mod.mode is ThermostatState.Heating
