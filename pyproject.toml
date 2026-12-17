@@ -28,6 +28,7 @@ classifiers = [
 [project.optional-dependencies]
 speedups = ["orjson>=3.11.1", "kasa-crypt>=0.2.0"]
 shell = ["ptpython", "rich"]
+ble = ["bleak>=0.22"]
 
 [project.urls]
 "Homepage" = "https://github.com/python-kasa/python-kasa"

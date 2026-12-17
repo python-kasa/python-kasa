@@ -73,6 +73,7 @@ def _legacy_type_to_class(_type: str) -> Any:
         "feature": None,
         "light": None,
         "wifi": None,
+        "ble": None,
         "time": None,
         "schedule": None,
         "usage": None,
@@ -273,7 +274,8 @@ async def cli(
     # but this keeps mypy happy for now
     logging.basicConfig(**logging_config)  # type: ignore
 
-    if ctx.invoked_subcommand == "discover":
+    # These commands do not talk to a device on the network.
+    if ctx.invoked_subcommand in {"discover", "ble"}:
         return
 
     if alias is not None and host is not None:

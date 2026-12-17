@@ -89,6 +89,14 @@ def test_deviceconfig_examples(readmes_mock) -> None:
     assert not res["failed"]
 
 
+def test_ble_examples() -> None:
+    """Test BLE onboarding examples."""
+    res = xdoctest.doctest_module("kasa.ble", "all")
+    assert res["n_passed"] > 0
+    assert res["n_warned"] == 0
+    assert not res["failed"]
+
+
 def test_device_examples(readmes_mock) -> None:
     """Test device examples."""
     res = xdoctest.doctest_module("kasa.device", "all")

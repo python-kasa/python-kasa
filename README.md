@@ -29,6 +29,7 @@ uv run kasa
 ```
 
 If you have not yet provisioned your device, [you can do so using the cli tool](https://python-kasa.readthedocs.io/en/latest/cli.html#provisioning).
+Devices without a setup access point, such as recent Tapo bulbs, [can be set up over Bluetooth](https://python-kasa.readthedocs.io/en/latest/guides/ble.html) instead.
 
 ## Discovering devices
 
