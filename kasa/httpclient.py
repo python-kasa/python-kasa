@@ -138,7 +138,11 @@ class HttpClient:
                         _LOGGER.debug("Device %s response could not be parsed as json")
 
         except (aiohttp.ServerDisconnectedError, aiohttp.ClientOSError) as ex:
-            if not self._wait_between_requests:
+            # A connection that cannot be opened is a network problem, not a
+            # device that drops sequential requests, so it gets no delay.
+            if not self._wait_between_requests and not isinstance(
+                ex, aiohttp.ClientConnectorError
+            ):
                 _LOGGER.debug(
                     "Device %s received an os error, "
                     "enabling sequential request delay: %s",
