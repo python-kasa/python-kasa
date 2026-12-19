@@ -390,14 +390,18 @@ class SmartProtocol(BaseProtocol):
             return
 
         response_list_name = next(
-            iter(
-                [
-                    key
-                    for key in response_result
-                    if isinstance(response_result[key], list)
-                ]
-            )
+            (key for key, value in response_result.items() if isinstance(value, list)),
+            None,
         )
+        if response_list_name is None:
+            # Some devices leave the list out of a paged response when they have
+            # nothing to report, e.g. an H500 hub answers its child queries with
+            # only start_index and sum.
+            _LOGGER.debug(
+                "Device %s returned no list for paged method %s", self._host, method
+            )
+            return
+
         while (list_length := len(response_result[response_list_name])) < list_sum:
             request = self._get_list_request(method, params, list_length)
             response = await self._execute_query(

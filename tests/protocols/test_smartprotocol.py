@@ -573,6 +573,33 @@ async def test_smartcam_protocol_list_request(
     assert resp == response
 
 
+async def test_smartcam_protocol_list_request_without_list(
+    mocker: MockerFixture,
+) -> None:
+    """Test smartcam protocol list handling when the list itself is omitted."""
+    response = {
+        "getChildDeviceList": {"start_index": 0, "sum": 0},
+        "getChildDeviceComponentList": {"start_index": 0, "sum": 0},
+    }
+    request = {
+        "getChildDeviceList": {"childControl": {"start_index": 0}},
+        "getChildDeviceComponentList": {"childControl": {"start_index": 0}},
+    }
+
+    ft = FakeSmartCamTransport(
+        response,
+        "foobar",
+        components_not_included=True,
+        get_child_fixtures=False,
+    )
+    protocol = SmartCamProtocol(transport=ft)
+    query_spy = mocker.spy(protocol, "_execute_query")
+    resp = await protocol.query(request)
+
+    assert query_spy.call_count == 1
+    assert resp == response
+
+
 async def test_incomplete_list(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
