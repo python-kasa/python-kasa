@@ -652,7 +652,8 @@ async def get_smart_camera_test_calls(protocol: SmartProtocol):
                 supports_multiple=True,
             )
         )
-        child_list = child_response["getChildDeviceList"]["child_device_list"]
+        # Some hubs, e.g. the H500, leave the list out of the response
+        child_list = child_response["getChildDeviceList"].get("child_device_list", [])
         for child in child_list:
             child_id = child.get("device_id") or child.get("dev_id")
             if not child_id:
@@ -897,10 +898,10 @@ def scrub_child_device_ids(
 
     # Scrub the device ids in the parent for the smart camera protocol
     if gc := main_response.get("getChildDeviceComponentList"):
-        for child in gc["child_component_list"]:
+        for child in gc.get("child_component_list", ()):
             device_id = child["device_id"]
             child["device_id"] = scrubbed_child_id_map[device_id]
-        for child in main_response["getChildDeviceList"]["child_device_list"]:
+        for child in main_response["getChildDeviceList"].get("child_device_list", ()):
             if device_id := child.get("device_id"):
                 child["device_id"] = scrubbed_child_id_map[device_id]
                 continue
@@ -1007,7 +1008,7 @@ async def get_smart_fixtures(
     if smart_cam_child_list := final.get("getChildDeviceList"):
         child_infos_on_parent = {
             info["device_id"]: info
-            for info in smart_cam_child_list["child_device_list"]
+            for info in smart_cam_child_list.get("child_device_list", ())
         }
 
     for child_id, response in child_responses.items():

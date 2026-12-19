@@ -92,6 +92,12 @@ async def test_alias(dev: Device) -> None:
 
 @hub_smartcam
 async def test_hub(dev: Device) -> None:
+    # A hub that lists no children, e.g. the H500, must not have any
+    child_list = dev.internal_state["getChildDeviceList"].get("child_device_list")
+    if not child_list:
+        assert not dev.children
+        return
+
     assert dev.children
     for child in dev.children:
         assert child.modules

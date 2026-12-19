@@ -215,11 +215,12 @@ class FakeSmartCamTransport(BaseTransport):
     def _hub_remove_device(self, info: dict, params: dict):
         """Remove hub device."""
         items_to_remove = [dev["device_id"] for dev in params["child_device_list"]]
-        children = info["getChildDeviceList"]["child_device_list"]
-        new_children = [
-            dev for dev in children if dev["device_id"] not in items_to_remove
-        ]
-        info["getChildDeviceList"]["child_device_list"] = new_children
+        child_info = info["getChildDeviceList"]
+        # Some hubs, e.g. the H500, leave the list out of the response
+        if (children := child_info.get("child_device_list")) is not None:
+            child_info["child_device_list"] = [
+                dev for dev in children if dev["device_id"] not in items_to_remove
+            ]
 
         return {"result": {}, "error_code": 0}
 
