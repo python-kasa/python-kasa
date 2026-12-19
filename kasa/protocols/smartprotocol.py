@@ -74,6 +74,7 @@ REDACTORS: dict[str, Callable[[Any], Any] | None] = {
     "ip": lambda x: x,  # don't redact but keep listed here for dump_devinfo
     # smartcam
     "dev_id": lambda x: "REDACTED_" + x[9::],
+    "matter_controller_leader_dev_id": lambda x: "REDACTED_" + x[9::],  # hubs
     "ext_addr": lambda x: "REDACTED_" + x[9::],
     "device_name": lambda x: "#MASKED_NAME#" if x else "",
     "device_alias": lambda x: "#MASKED_NAME#" if x else "",
@@ -390,14 +391,13 @@ class SmartProtocol(BaseProtocol):
             return
 
         response_list_name = next(
-            iter(
-                [
-                    key
-                    for key in response_result
-                    if isinstance(response_result[key], list)
-                ]
-            )
+            (key for key in response_result if isinstance(response_result[key], list)),
+            None,
         )
+        # Some devices, e.g. an H200 hub without children, return start_index
+        # and sum without the list itself, so there is nothing to paginate.
+        if response_list_name is None:
+            return
         while (list_length := len(response_result[response_list_name])) < list_sum:
             request = self._get_list_request(method, params, list_length)
             response = await self._execute_query(

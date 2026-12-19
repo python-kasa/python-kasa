@@ -621,6 +621,25 @@ async def test_incomplete_list(
     )
 
 
+@pytest.mark.parametrize("list_sum", [0, 3])
+async def test_list_response_without_list(
+    dummy_protocol: SmartProtocol, mocker: MockerFixture, list_sum: int
+) -> None:
+    """Test a list response that has start_index and sum but no list.
+
+    An H200 hub without children answers getChildDeviceComponentList this way.
+    """
+    result = {"start_index": 0, "sum": list_sum}
+    send_mock = mocker.patch.object(
+        dummy_protocol._transport,
+        "send",
+        return_value={"result": result, "error_code": 0},
+    )
+    resp = await dummy_protocol.query({"get_child_device_component_list": None})
+    assert resp == {"get_child_device_component_list": result}
+    assert send_mock.call_count == 1
+
+
 @device_smart
 @pytest.mark.xdist_group(name="caplog")
 async def test_smart_queries_redaction(

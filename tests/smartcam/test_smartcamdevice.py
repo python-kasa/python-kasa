@@ -92,6 +92,12 @@ async def test_alias(dev: Device) -> None:
 
 @hub_smartcam
 async def test_hub(dev: Device) -> None:
+    # A hub that lists no children, e.g. the H500, must not have any
+    child_list = dev.internal_state["getChildDeviceList"].get("child_device_list")
+    if not child_list:
+        assert not dev.children
+        return
+
     assert dev.children
     for child in dev.children:
         assert child.modules
@@ -100,6 +106,20 @@ async def test_hub(dev: Device) -> None:
         assert child.alias
         await child.update()
         assert child.device_id
+
+
+@hub_smartcam
+@pytest.mark.requires_dummy
+async def test_hub_child_queries_without_list(dev: SmartCamDevice) -> None:
+    """Test a hub connects when its child queries omit the lists themselves."""
+    assert isinstance(dev.protocol._transport, FakeSmartCamTransport)
+    for method in ("getChildDeviceList", "getChildDeviceComponentList"):
+        dev.protocol._transport.info[method] = {"start_index": 0, "sum": 0}
+
+    new_dev = SmartCamDevice(dev.host, protocol=dev.protocol)
+    await new_dev.update()
+
+    assert new_dev.children == []
 
 
 @hub_smartcam

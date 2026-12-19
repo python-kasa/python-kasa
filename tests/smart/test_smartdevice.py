@@ -889,6 +889,19 @@ async def test_dynamic_devices(dev: Device, caplog: pytest.LogCaptureFixture) ->
     assert len(dev.children) == expected_new_length
     mock_child_device_components = saved_child_device_components
 
+    # Test device list response without the list keeps the known children
+
+    saved_child_device_info = mock_child_device_info
+    mock_child_device_info = {"start_index": 0, "sum": 0}
+
+    with patch.object(
+        transport, "get_child_device_queries", side_effect=mock_get_child_device_queries
+    ):
+        await dev.update()
+
+    assert len(dev.children) == expected_new_length
+    mock_child_device_info = saved_child_device_info
+
     # Test no child devices
 
     mock_child_device_info["child_device_list"] = []
@@ -915,6 +928,22 @@ async def test_dynamic_devices(dev: Device, caplog: pytest.LogCaptureFixture) ->
         await dev.update()
 
     assert len(dev.children) == 0
+    mock_child_device_components = saved_child_device_components
+
+    # Test list responses with start_index and sum but without the lists,
+    # as returned by some hubs without children (e.g. H200)
+
+    saved_child_device_info = mock_child_device_info
+    mock_child_device_info = {"start_index": 0, "sum": 0}
+    mock_child_device_components = {"start_index": 0, "sum": 0}
+
+    with patch.object(
+        transport, "get_child_device_queries", side_effect=mock_get_child_device_queries
+    ):
+        await dev.update()
+
+    assert len(dev.children) == 0
+    mock_child_device_info = saved_child_device_info
     mock_child_device_components = saved_child_device_components
 
     # Logging tests are only for smartcam hubs as smart hubs do not test categories
