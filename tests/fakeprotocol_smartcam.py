@@ -237,10 +237,10 @@ class FakeSmartCamTransport(BaseTransport):
 
     def _get_method_from_info(self, method: str, params: dict | None):
         result = copy.deepcopy(self.info[method])
-        if "start_index" in result and "sum" in result:
-            list_key = next(
-                iter([key for key in result if isinstance(result[key], list)])
-            )
+        list_key = next(
+            (key for key, value in result.items() if isinstance(value, list)), None
+        )
+        if list_key and "start_index" in result and "sum" in result:
             assert isinstance(params, dict)
             module_name = next(iter(params))
 

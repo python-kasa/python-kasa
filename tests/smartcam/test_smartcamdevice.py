@@ -104,6 +104,20 @@ async def test_hub(dev: Device) -> None:
 
 @hub_smartcam
 @pytest.mark.requires_dummy
+async def test_hub_child_queries_without_list(dev: SmartCamDevice) -> None:
+    """Test a hub connects when its child queries omit the lists themselves."""
+    assert isinstance(dev.protocol._transport, FakeSmartCamTransport)
+    for method in ("getChildDeviceList", "getChildDeviceComponentList"):
+        dev.protocol._transport.info[method] = {"start_index": 0, "sum": 0}
+
+    new_dev = SmartCamDevice(dev.host, protocol=dev.protocol)
+    await new_dev.update()
+
+    assert new_dev.children == []
+
+
+@hub_smartcam
+@pytest.mark.requires_dummy
 @pytest.mark.parametrize("online", [True, False])
 async def test_camera_child_is_available(dev: Device, online: bool) -> None:
     """Test a camera child reports the reachability the hub reports for it."""
