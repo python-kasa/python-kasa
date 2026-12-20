@@ -75,7 +75,7 @@
 ```{eval-rst}
 .. automodule:: kasa.interfaces
     :members:
-    :inherited-members:
+    :inherited-members: int, object
     :undoc-members:
 ```
 
@@ -130,6 +130,12 @@
 
 ```{eval-rst}
 .. autoclass:: kasa.exceptions.UnsupportedDeviceError
+    :members:
+    :undoc-members:
+```
+
+```{eval-rst}
+.. autoclass:: kasa.exceptions.UnsupportedEncryptionError
     :members:
     :undoc-members:
 ```

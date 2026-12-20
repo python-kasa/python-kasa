@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import logging
 import os
 import sys
 import warnings
@@ -69,6 +70,39 @@ async def _close_transport_and_http_sessions(monkeypatch):
             await session.close()
 
 
+def _logger_levels() -> dict[str, int]:
+    levels = {"root": logging.getLogger().level}
+    for name, logger in list(logging.Logger.manager.loggerDict.items()):
+        if isinstance(logger, logging.Logger):
+            levels[name] = logger.level
+    return levels
+
+
+@pytest.fixture(autouse=True)
+def _logger_levels_unchanged(request: pytest.FixtureRequest):
+    """Fail a test that leaves a logger's level changed.
+
+    A level set directly stays for the later tests on the same worker, so
+    they pass or fail depending on the order. Use caplog.set_level, which
+    pytest restores after the test.
+    """
+    before = _logger_levels()
+    yield
+    changed = {
+        name: level
+        for name, level in _logger_levels().items()
+        if level != before.get(name, logging.NOTSET)
+    }
+    for name in changed:
+        logging.getLogger(name).setLevel(before.get(name, logging.NOTSET))
+    if changed:
+        levels = {name: logging.getLevelName(level) for name, level in changed.items()}
+        pytest.fail(
+            f"{request.node.nodeid} left logger levels changed: {levels}. "
+            "Use caplog.set_level, which restores them."
+        )
+
+
 def load_fixture(foldername: str, filename: str) -> str:
     """Load a fixture."""
     path = Path(Path(__file__).parent / "fixtures" / foldername / filename)
@@ -111,17 +145,29 @@ def dummy_protocol():
         yield protocol
 
 
-def pytest_configure() -> None:
+def pytest_configure(config: pytest.Config) -> None:
     pytest.fixtures_missing_methods = {}  # type: ignore[attr-defined]
+    if not config.pluginmanager.hasplugin("xdist"):
+        config.addinivalue_line(
+            "markers", "xdist_group(name): run the group on one pytest-xdist worker"
+        )
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     fixtures_missing: dict = getattr(pytest, "fixtures_missing_methods", {})
+    workeroutput = getattr(session.config, "workeroutput", None)
+    if workeroutput is not None:
+        # On a pytest-xdist worker, hand the findings to the controller,
+        # which reports them for all workers at once.
+        workeroutput["fixtures_missing_methods"] = {
+            fixture: sorted(methods) for fixture, methods in fixtures_missing.items()
+        }
+        return
     if not fixtures_missing:
         return
     msg = "\n"
     for fixture, methods in sorted(fixtures_missing.items()):
-        method_list = ", ".join(methods)
+        method_list = ", ".join(sorted(methods))
         msg += f"Fixture {fixture} missing: {method_list}\n"
 
     warnings.warn(
@@ -130,7 +176,21 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     )
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: object, error: object) -> None:
+    """Collect the missing methods a pytest-xdist worker found."""
+    fixtures_missing: dict = getattr(pytest, "fixtures_missing_methods", {})
+    workeroutput: dict = getattr(node, "workeroutput", {})
+    for fixture, methods in workeroutput.get("fixtures_missing_methods", {}).items():
+        fixtures_missing.setdefault(fixture, set()).update(methods)
+
+
+def pytest_addoption(
+    parser: pytest.Parser, pluginmanager: pytest.PytestPluginManager
+) -> None:
+    if not pluginmanager.hasplugin("xdist"):
+        # addopts passes --dist=loadgroup, so accept it without pytest-xdist
+        parser.addoption("--dist", default="no", help="ignored without pytest-xdist")
     parser.addoption(
         "--ip", action="store", default=None, help="run against device on given ip"
     )

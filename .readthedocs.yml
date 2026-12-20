@@ -4,15 +4,16 @@ formats: all
 
 sphinx:
   configuration: docs/source/conf.py
+  fail_on_warning: true
 
 
 build:
-  os: ubuntu-22.04
+  os: ubuntu-26.04
   tools:
     python: "3"
   jobs:
     install:
       - pip install --upgrade pip
-      - pip install --group 'docs'
+      - pip install . --group 'docs'
     pre_build:
       - python -m sphinx -b linkcheck docs/source/ $READTHEDOCS_OUTPUT/linkcheck
