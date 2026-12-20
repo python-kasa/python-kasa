@@ -126,6 +126,7 @@ from kasa.exceptions import (
     UnsupportedDeviceError,
     UnsupportedEncryptionError,
 )
+from kasa.iot import IotPlug, IotStrip
 from kasa.iot.iotdevice import IotDevice, _extract_sys_info
 from kasa.json import DataClassJSONMixin
 from kasa.json import dumps as json_dumps
@@ -136,6 +137,24 @@ from kasa.transports.aestransport import AesEncyptionSession, KeyPair
 from kasa.transports.xortransport import XorEncryption
 
 _LOGGER = logging.getLogger(__name__)
+
+IOT_MULTI_OUTLET_MODELS = frozenset(
+    {
+        "EP40",
+        "EP40A",
+        "HS107",
+        "HS300",
+        "KP200",
+        "KP303",
+        "KP400",
+    }
+)
+
+
+def _is_iot_multi_outlet_model(device_model: str) -> bool:
+    model, _, _ = device_model.partition("(")
+    return model in IOT_MULTI_OUTLET_MODELS
+
 
 if TYPE_CHECKING:
     from kasa import BaseProtocol
@@ -716,6 +735,10 @@ class Discover:
             dev_class = get_device_class_from_family(
                 discovery_result.device_type, https=https
             )
+            if dev_class is IotPlug and _is_iot_multi_outlet_model(
+                discovery_result.device_model
+            ):
+                dev_class = IotStrip
             if not dev_class:
                 raise UnsupportedDeviceError(
                     f"Unknown device type: {discovery_result.device_type}",
@@ -926,6 +949,11 @@ class Discover:
                 discovery_result=discovery_result.to_dict(),
                 host=config.host,
             )
+
+        if device_class is IotPlug and _is_iot_multi_outlet_model(
+            discovery_result.device_model
+        ):
+            device_class = IotStrip
 
         if (protocol := get_protocol(config)) is None:
             _LOGGER.debug(

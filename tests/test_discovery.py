@@ -46,7 +46,7 @@ from kasa.exceptions import (
     UnsupportedDeviceError,
     UnsupportedEncryptionError,
 )
-from kasa.iot import IotDevice, IotPlug
+from kasa.iot import IotDevice, IotPlug, IotStrip
 from kasa.transports.aestransport import AesEncyptionSession
 from kasa.transports.xortransport import XorEncryption, XorTransport
 
@@ -412,6 +412,43 @@ async def test_discover_single_authentication(
     device = await Discover.discover_single(host, credentials=Credentials("foo", "bar"))
     await device.update()
     assert isinstance(device, device_class)
+
+
+@pytest.mark.parametrize(
+    ("model", "expected_class"),
+    [
+        ("EP40", IotStrip),
+        ("EP40A", IotStrip),
+        ("HS107", IotStrip),
+        ("HS300", IotStrip),
+        ("KP200", IotStrip),
+        ("KP303", IotStrip),
+        ("KP400", IotStrip),
+        ("HS103", IotPlug),
+    ],
+)
+async def test_iot_discovery_model_class(
+    model: str, expected_class: type[Device]
+) -> None:
+    """Multi-outlet IOT models are discovered as strips."""
+    info = {
+        "result": {
+            "device_type": "IOT.SMARTPLUGSWITCH",
+            "device_model": f"{model}(US)",
+            "device_id": "xx",
+            "ip": "127.0.0.1",
+            "mac": "12-34-56-78-90-AB",
+            "mgt_encrypt_schm": {
+                "is_support_https": False,
+                "encrypt_type": "KLAP",
+                "http_port": 80,
+                "lv": 2,
+            },
+        }
+    }
+    assert Discover._get_device_class(info) is expected_class
+    config = DeviceConfig("127.0.0.1")
+    assert isinstance(Discover._get_device_instance(info, config), expected_class)
 
 
 @new_discovery
