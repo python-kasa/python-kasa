@@ -14,7 +14,7 @@ from freezegun.api import FrozenDateTimeFactory
 from pytest_mock import MockerFixture
 
 from kasa import Device, DeviceType, KasaException, Module
-from kasa.exceptions import DeviceError, SmartErrorCode
+from kasa.exceptions import AuthenticationError, DeviceError, SmartErrorCode
 from kasa.smart import SmartDevice
 from kasa.smart.modules.energy import Energy
 from kasa.smart.smartmodule import SmartModule
@@ -595,6 +595,29 @@ async def test_update_module_query_errors(
                 if mod.name == "Energy":
                     emod = cast(Energy, mod)
                     assert emod.status is not None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AuthenticationError("Login refused"),
+        DeviceError("Device locked", error_code=SmartErrorCode.DEVICE_BLOCKED),
+    ],
+)
+@pytest.mark.parametrize("during_fallback", [False, True])
+async def test_update_stops_on_auth_failure(
+    mocker: MockerFixture, error: DeviceError, during_fallback: bool
+) -> None:
+    """A failed login must stop the update even during individual module queries."""
+    dev = await get_device_for_fixture_protocol("HS200(US)_5.26_1.4.0.json", "SMART")
+    failures = [KasaException("Batch failed"), error] if during_fallback else [error]
+    send = mocker.patch.object(dev.protocol._transport, "send", side_effect=failures)
+
+    with pytest.raises(DeviceError) as exc:
+        await dev.update()
+
+    assert exc.value is error
+    assert send.await_count == len(failures)
 
 
 async def test_get_modules() -> None:

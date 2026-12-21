@@ -44,6 +44,14 @@ NON_HUB_PARENT_ONLY_MODULES = [DeviceModule, Time, Firmware, Cloud]
 ComponentsRaw: TypeAlias = dict[str, list[dict[str, int | str]]]
 
 
+def _is_auth_error(error: Exception) -> bool:
+    """Return whether authentication failed or the device blocked access."""
+    return isinstance(error, AuthenticationError) or (
+        isinstance(error, DeviceError)
+        and error.error_code is SmartErrorCode.DEVICE_BLOCKED
+    )
+
+
 # Device must go last as the other interfaces also inherit Device
 # and python needs a consistent method resolution order.
 class SmartDevice(Device):
@@ -387,6 +395,9 @@ class SmartDevice(Device):
         Will try to call all modules individually
         and any errors such as timeouts will be set as a SmartErrorCode.
         """
+        if _is_auth_error(ex):
+            raise ex
+
         msg_part = "on first update" if first_update else "after first update"
 
         _LOGGER.debug(
@@ -402,6 +413,8 @@ class SmartDevice(Device):
                 resp = await self.protocol.query({meth: params})
                 responses[meth] = resp[meth]
             except Exception as iex:
+                if _is_auth_error(iex):
+                    raise
                 _LOGGER.debug(
                     "Error querying %s individually for module query '%s' %s: %s",
                     self.host,
