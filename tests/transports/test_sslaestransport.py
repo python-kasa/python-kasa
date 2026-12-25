@@ -362,6 +362,46 @@ async def test_handshake_unaccepted_username_no_unknown_error_warning(
 
 
 @pytest.mark.xdist_group(name="caplog")
+@pytest.mark.parametrize(
+    ("error_code", "expected"),
+    [
+        (-64303, "MOTOR_BUSY"),
+        (-64304, "MOTOR_LOCKED_ROTOR"),
+        (-64324, "LENS_MASK_ENABLED"),
+    ],
+)
+async def test_secure_passthrough_motor_error_codes(
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+    error_code: int,
+    expected: str,
+) -> None:
+    """Pan/tilt cameras answer a move they cannot do with a named error code."""
+    host = "127.0.0.1"
+    mock_ssl_aes_device = MockSslAesDevice(
+        host, secure_passthrough_error_code=error_code
+    )
+    mocker.patch.object(
+        aiohttp.ClientSession, "post", side_effect=mock_ssl_aes_device.post
+    )
+    transport = SslAesTransport(
+        config=DeviceConfig(host, credentials=Credentials(MOCK_USER, MOCK_PWD))
+    )
+    request = {
+        "method": "do",
+        "params": {"motor": {"move": {"x_coord": "-30", "y_coord": "0"}}},
+    }
+
+    caplog.set_level(logging.WARNING, logger="kasa.transports.sslaestransport")
+    with pytest.raises(DeviceError) as exc_info:
+        await transport.send(json_dumps(request))
+
+    assert exc_info.value.error_code is SmartErrorCode[expected]
+    assert not isinstance(exc_info.value, _RetryableError)
+    assert "received unknown error code" not in caplog.text
+
+
+@pytest.mark.xdist_group(name="caplog")
 async def test_handshake_unknown_inner_error_code(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
