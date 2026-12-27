@@ -31,7 +31,7 @@ from kasa.protocols.iotprotocol import REDACTORS as IOT_REDACTORS
 from kasa.protocols.protocol import redact_data
 
 from ..json import dumps as json_dumps
-from .common import echo, error
+from .common import echo, echo_credentials_hint, error
 
 
 @click.group(invoke_without_command=True)
@@ -105,6 +105,8 @@ async def detail(ctx: click.Context) -> DeviceDict:
         print_discovered=print_discovered if _discover_is_root_cmd(ctx) else None,
         print_unsupported=print_unsupported,
     )
+    if auth_failed:
+        echo_credentials_hint()
     if ctx.find_root().params["host"]:
         return discovered
 
@@ -149,8 +151,10 @@ async def raw(ctx: click.Context, redact: bool) -> DeviceDict:
 async def list(ctx: click.Context) -> DeviceDict:
     """List devices in the network in a table using udp broadcasts."""
     sem = asyncio.Semaphore()
+    auth_failed = False
 
     async def print_discovered(dev: Device):
+        nonlocal auth_failed
         cparams = dev.config.connection_type
         infostr = (
             f"{dev.host:<15} {dev.model:<9} {cparams.device_family.value:<20} "
@@ -161,6 +165,7 @@ async def list(ctx: click.Context) -> DeviceDict:
             try:
                 await dev.update()
             except AuthenticationError:
+                auth_failed = True
                 echo(f"{infostr} - Authentication failed")
             except TimeoutError:
                 echo(f"{infostr} - Timed out")
@@ -187,6 +192,8 @@ async def list(ctx: click.Context) -> DeviceDict:
         print_unsupported=print_unsupported,
         do_echo=False,
     )
+    if auth_failed:
+        echo_credentials_hint()
     return discovered
 
 
