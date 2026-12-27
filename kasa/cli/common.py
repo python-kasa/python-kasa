@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Final, NoReturn
 import asyncclick as click
 
 from kasa import (
+    AuthenticationError,
     Device,
 )
 
@@ -61,6 +62,17 @@ def error(msg: str) -> NoReturn:
     """Print an error and exit."""
     echo(f"[bold red]{msg}[/bold red]")
     sys.exit(1)
+
+
+def echo_credentials_hint() -> None:
+    """Show a single hint if authentication failed without user credentials."""
+    ctx = click.get_current_context().find_root()
+    if ctx.meta.get("credentials_hint_shown") or any(
+        ctx.params.get(key) for key in ("username", "password", "credentials_hash")
+    ):
+        return
+    echo("No credentials supplied. Try --username and --password.")
+    ctx.meta["credentials_hint_shown"] = True
 
 
 def json_formatter_cb(result: Any, **kwargs) -> None:
@@ -244,6 +256,8 @@ def CatchAllExceptions(cls):
             sys.exit(0)
 
         echo(f"Raised error: {exc}")
+        if isinstance(exc, AuthenticationError):
+            echo_credentials_hint()
         if debug:
             raise
         echo("Run with --debug enabled to see stacktrace")

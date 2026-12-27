@@ -1151,6 +1151,44 @@ async def test_shell(dev: Device, mocker: MockerFixture, runner: CliRunner) -> N
     embed.assert_called()
 
 
+@pytest.mark.parametrize("command", [[], ["discover"], ["discover", "list"]])
+async def test_missing_credentials_hint(
+    command: list[str], mocker: MockerFixture, runner: CliRunner
+) -> None:
+    """Explain missing credentials on direct and discovery authentication failures."""
+    host = "127.0.0.1"
+    dev = SmartDevice(host)
+    mocker.patch.object(Discover, "discover_single", return_value=dev)
+    mocker.patch.object(dev, "update", side_effect=AuthenticationError("Auth failed"))
+    res = await runner.invoke(cli, ["--host", host, *command])
+    assert res.exit_code == (0 if command else 1)
+    assert res.output.count("--username") == 1
+    assert res.output.count("--password") == 1
+
+
+@pytest.mark.parametrize(
+    ("args", "show_hint"),
+    [
+        ([], True),
+        (["--username", "user", "--password", "example"], False),
+        (["--credentials-hash", "example"], False),
+        (["--json"], False),
+    ],
+)
+async def test_direct_credentials_hint(
+    args: list[str], show_hint: bool, mocker: MockerFixture, runner: CliRunner
+) -> None:
+    """Keep the hint out of JSON and failures with supplied credentials."""
+    connect = mocker.patch.object(
+        Device, "connect", side_effect=AuthenticationError("Auth failed")
+    )
+    res = await runner.invoke(cli, ["--host", "127.0.0.1", "--type", "smart", *args])
+    connect.assert_awaited_once()
+    assert res.exit_code == 1
+    assert ("--username" in res.output) is show_hint
+    assert "example" not in res.output
+
+
 async def test_errors(mocker: MockerFixture, runner: CliRunner) -> None:
     err = KasaException("Foobar")
 
@@ -1162,6 +1200,7 @@ async def test_errors(mocker: MockerFixture, runner: CliRunner) -> None:
     )
     assert res.exit_code == 1
     assert "Raised error: Foobar" in res.output
+    assert "--username" not in res.output
     assert "Run with --debug enabled to see stacktrace" in res.output
     assert isinstance(res.exception, SystemExit)
 
