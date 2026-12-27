@@ -11,7 +11,7 @@ from ..module import Module
 from ..protocols import BaseProtocol
 from .iotdevice import KasaException, requires_update
 from .iotplug import IotPlug
-from .modules import AmbientLight, Dimmer, Light, Motion
+from .modules import AmbientLight, Dimmer, Light, LightPreset, Motion
 
 
 class ButtonAction(Enum):
@@ -90,6 +90,8 @@ class IotDimmer(IotPlug):
         self.add_module(Module.IotAmbientLight, AmbientLight(self, "smartlife.iot.LAS"))
         self.add_module(Module.IotDimmer, Dimmer(self, "smartlife.iot.dimmer"))
         self.add_module(Module.Light, Light(self, "light"))
+        if self.sys_info.get("preferred_state"):
+            self.add_module(Module.LightPreset, LightPreset(self, "light_preset"))
 
     @property  # type: ignore
     @requires_update

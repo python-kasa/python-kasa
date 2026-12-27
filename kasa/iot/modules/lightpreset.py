@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from mashumaro.config import BaseConfig
 
+from ...device_type import DeviceType
 from ...exceptions import KasaException
 from ...interfaces import LightPreset as LightPresetInterface
 from ...interfaces import LightState
@@ -121,7 +122,8 @@ class LightPreset(IotModule, LightPresetInterface):
     @property
     def has_save_preset(self) -> bool:
         """Return True if the device supports updating presets."""
-        return True
+        # Dimmers report presets in sysinfo, but the write command is unverified.
+        return self._device.device_type is not DeviceType.Dimmer
 
     async def save_preset(
         self,
@@ -129,8 +131,8 @@ class LightPreset(IotModule, LightPresetInterface):
         preset_state: LightState,
     ) -> dict:
         """Update the preset with preset_name with the new preset_info."""
-        if len(self._presets) == 0:
-            raise KasaException("Device does not supported saving presets")
+        if not self.has_save_preset or not self._presets:
+            raise KasaException("Device does not support saving presets")
         if preset_name not in self._presets:
             raise ValueError(f"{preset_name} is not a valid preset: {self.preset_list}")
 
@@ -160,8 +162,8 @@ class LightPreset(IotModule, LightPresetInterface):
         You can either construct a preset object manually, or pass an existing one
         obtained using :func:`presets`.
         """
-        if len(self._presets) == 0:
-            raise KasaException("Device does not supported saving presets")
+        if not self.has_save_preset or not self._presets:
+            raise KasaException("Device does not support saving presets")
 
         if preset.index >= len(self._presets):
             raise KasaException("Invalid preset index")
