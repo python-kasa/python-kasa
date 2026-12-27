@@ -35,3 +35,7 @@ class ReportMode(SmartModule):
     def report_interval(self) -> int:
         """Reporting interval of a sensor device."""
         return self._device.sys_info["report_interval"]
+
+    async def _check_supported(self) -> bool:
+        """Only expose report mode when the device reports its interval."""
+        return "report_interval" in self.data
