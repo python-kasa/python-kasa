@@ -7,11 +7,12 @@ To see what is being sent to and received from the device, specify option ``--de
 
 To avoid discovering the devices when executing commands its type can be passed as an option (e.g., ``--type plug`` for plugs, ``--type bulb`` for bulbs, ..).
 If no type is manually given, its type will be discovered automatically which causes a short delay.
-Note that the ``--type`` parameter only works for legacy devices using port 9999.
-
-To avoid discovering the devices for newer KASA or TAPO devices using port 20002 for discovery the ``--device-family``, ``-encrypt-type`` and optional
-``-login-version`` options can be passed and the devices will probably require authentication via ``--username`` and ``--password``.
-Refer to ``kasa --help`` for detailed usage.
+For newer devices, use ``--type smart`` or ``--type camera`` if you know the device type.
+If UDP discovery is unavailable, ``kasa --host <address> discover config`` tries direct
+connections and prints the options to reuse before the command.
+Copy the reported ``--device-family``, ``--encrypt-type``, HTTPS setting and any
+``--login-version`` together. Omitting the login version selects version 2,
+which is incompatible with IoT devices that require KLAP version 1.
 
 If no command is given, the ``state`` command will be executed to query the device state.
 
