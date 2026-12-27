@@ -280,11 +280,20 @@ async def config(ctx: click.Context) -> DeviceDict:
     )
     if dev:
         cparams = dev.config.connection_type
+        login_version = cparams.login_version
+        if (
+            login_version is None
+            and cparams.device_family is Device.Family.IotSmartPlugSwitch
+            and cparams.encryption_type is Device.EncryptionType.Klap
+        ):
+            # Discovery uses None for IoT KLAP v1, but the CLI defaults to v2.
+            login_version = 1
         echo("Managed to connect, cli options to connect are:")
         echo(
             f"--device-family {cparams.device_family.value} "
             f"--encrypt-type {cparams.encryption_type.value} "
             f"{'--https' if cparams.https else '--no-https'}"
+            + (f" --login-version {login_version}" if login_version is not None else "")
         )
         return {host: dev}
     else:

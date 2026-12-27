@@ -162,13 +162,16 @@ def _legacy_type_to_class(_type: str) -> Any:
     envvar="KASA_ENCRYPT_TYPE",
     default=None,
     type=click.Choice(ENCRYPT_TYPES, case_sensitive=False),
+    help="Bypass discovery using the encryption type shown by 'discover config'.",
 )
 @click.option(
     "-df",
     "--device-family",
     envvar="KASA_DEVICE_FAMILY",
     default="SMART.TAPOPLUG",
-    help="Device family type, e.g. `SMART.KASASWITCH`. Deprecated use `--type smart`",
+    help="Device family for --encrypt-type. Deprecated for SMART devices, "
+    "use --type smart instead.",
+    show_default=True,
 )
 @click.option(
     "-lv",
@@ -176,7 +179,8 @@ def _legacy_type_to_class(_type: str) -> Any:
     envvar="KASA_LOGIN_VERSION",
     default=2,
     type=int,
-    help="The login version for device authentication. Defaults to 2",
+    help="Login version for direct connections. Use the value from 'discover config'.",
+    show_default=True,
 )
 @click.option(
     "--https/--no-https",

@@ -47,7 +47,7 @@ from kasa.cli.time import time
 from kasa.cli.usage import energy
 from kasa.cli.wifi import wifi
 from kasa.discover import Discover, DiscoveryResult, redact_data
-from kasa.iot import IotDevice
+from kasa.iot import IotDevice, IotPlug
 from kasa.json import dumps as json_dumps
 from kasa.smart import SmartDevice
 from kasa.smartcam import SmartCamDevice
@@ -1512,6 +1512,29 @@ async def test_discover_config(
         r"Attempt to connect to 127\.0\.0\.1 with \w+ \+ \w+ \+ \w+ \+ \w+ succeeded",
         res.output.replace("\n", ""),
     )
+
+
+@pytest.mark.parametrize("login_version", [None, 1, 2])
+async def test_discover_config_iot_klap(
+    login_version: int | None, mocker: MockerFixture, runner: CliRunner
+) -> None:
+    """Reusing the printed options should select the same IoT KLAP version."""
+    host = "127.0.0.1"
+    params = Device.ConnectionParameters(
+        Device.Family.IotSmartPlugSwitch, Device.EncryptionType.Klap, login_version
+    )
+    dev = IotPlug(host, config=Device.Config(host, connection_type=params))
+    mocker.patch.object(Discover, "try_connect_all", return_value=dev)
+    res = await runner.invoke(cli, ["--host", host, "discover", "config"])
+    assert res.exit_code == 0, res.output
+    options = res.output.split("cli options to connect are:")[-1].split()
+
+    connect = mocker.patch.object(Device, "connect", return_value=dev)
+    mocker.patch("kasa.cli.device.state")
+    res = await runner.invoke(cli, ["--host", host, *options])
+    assert res.exit_code == 0, res.output
+    connection = connect.call_args.kwargs["config"].connection_type
+    assert connection.login_version == (login_version or 1)
 
 
 async def test_discover_config_invalid(
