@@ -736,6 +736,7 @@ async def test_light_preset(dev: Device, runner: CliRunner) -> None:
     assert "Brightness" in res.output
     assert res.exit_code == 0
 
+    original = light_preset.preset_states_list[0].brightness
     res = await runner.invoke(
         presets_modify,
         [
@@ -745,6 +746,12 @@ async def test_light_preset(dev: Device, runner: CliRunner) -> None:
         ],
         obj=dev,
     )
+    if not light_preset.has_save_preset:
+        assert res.exit_code == 1
+        assert "Device does not support saving presets" in res.output
+        assert light_preset.preset_states_list[0].brightness == original
+        return
+
     await dev.update()
     assert light_preset.preset_states_list[0].brightness == 12
 

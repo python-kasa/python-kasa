@@ -392,7 +392,7 @@ async def test_deprecated_light_preset_attributes(dev: Device) -> None:
     if isinstance(dev, SmartDevice):
         is_expected = False
 
-    if preset and len(preset.preset_states_list) == 0:
+    if preset and (not preset.has_save_preset or not preset.preset_states_list):
         exc = KasaException
 
     await _test_attribute(

@@ -157,6 +157,8 @@ async def presets_modify(dev: Device, index, brightness, hue, saturation, temper
     if not (light_preset := dev.modules.get(Module.LightPreset)):
         error("Device does not support light presets")
         return
+    if not light_preset.has_save_preset:
+        error("Device does not support saving presets")
 
     max_index = len(light_preset.preset_states_list) - 1
     if index > len(light_preset.preset_states_list) - 1:
