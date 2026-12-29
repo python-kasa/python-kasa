@@ -405,10 +405,20 @@ async def test_transport_invalid_response(
 
 
 @pytest.mark.parametrize("transport_class", [KlapTransport, KlapTransportV2])
-async def test_protocol_invalid_response(
-    mocker: MockerFixture, transport_class: type[KlapTransport]
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(200, "is not a KLAP message"), (403, None), (500, "responded with 500")],
+)
+@pytest.mark.xdist_group(name="caplog")
+async def test_protocol_query_failure(
+    mocker: MockerFixture,
+    transport_class: type[KlapTransport],
+    status: int,
+    error: str | None,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test that an invalid response is not retried and resets the session."""
+    """Test that only a 403 triggers a retry after a new handshake."""
+    caplog.set_level(logging.WARNING, logger="kasa")
     server_seed = secrets.token_bytes(16)
     client_credentials = Credentials("foo", "bar")
     device_auth_hash = transport_class.generate_auth_hash(client_credentials)
@@ -431,7 +441,7 @@ async def test_protocol_invalid_response(
         elif url == URL("http://127.0.0.1:80/app/request"):
             requests += 1
             if requests == 1:
-                return _mock_response(200, HTML_PAGE)
+                return _mock_response(status, HTML_PAGE if status == 200 else b"")
             assert transport._encryption_session is not None
             encryption_session = KlapEncryptionSession(
                 transport._encryption_session.local_seed,
@@ -448,15 +458,21 @@ async def test_protocol_invalid_response(
     transport = transport_class(config=config)
     protocol = IotProtocol(transport=transport)
 
-    with pytest.raises(KasaException, match="is not a KLAP message"):
-        await protocol.query(DUMMY_QUERY)
-    assert requests == 1
-    assert handshakes == 1
-    assert transport._handshake_done is False
+    if error:
+        with pytest.raises(KasaException, match=error):
+            await protocol.query(DUMMY_QUERY)
+        assert requests == 1
+        assert handshakes == 1
+        assert transport._handshake_done is False
 
     assert await protocol.query(DUMMY_QUERY) == {"great": "success"}
     assert requests == 2
     assert handshakes == 2
+    if status == 403:
+        assert not caplog.records
+    elif status == 500:
+        assert "Response status is 500" in caplog.text
+        assert caplog.records[0].levelno == logging.ERROR
 
 
 @pytest.mark.parametrize(
