@@ -19,6 +19,9 @@ From the command line, list devices waiting for setup and connect one:
     kasa ble --address 02:00:00:00:10:45 scan
     kasa ble --address 02:00:00:00:10:45 join MyNetwork
 
+macOS hides Bluetooth addresses. There, pass the UUID that ``discover`` shows
+instead; it is only valid on the same computer.
+
 From code, :func:`connect` yields a logged-in :class:`BleSetupSession`:
 
 .. code-block:: python

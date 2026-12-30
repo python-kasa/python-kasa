@@ -22,6 +22,7 @@ from ..exceptions import (
     DeviceError,
     KasaException,
     SmartErrorCode,
+    UnsupportedDeviceError,
     _RetryableError,
 )
 from ..exceptions import TimeoutError as KasaTimeoutError
@@ -159,6 +160,12 @@ def _error_name(code: int) -> str:
 
 def _check_login(response: dict[str, Any], state: int) -> dict[str, Any]:
     code = _error_code(response)
+    if code == SmartErrorCode.TRANSPORT_NOT_AVAILABLE_ERROR:
+        # Reported for a Tapo P100 plug.
+        raise UnsupportedDeviceError(
+            "The device does not offer the Bluetooth login implemented here, "
+            f"only bulbs are supported: {_error_name(code)} ({code})"
+        )
     if code:
         error: type[KasaException]
         if code in _RETRYABLE_HANDSHAKE_ERRORS:

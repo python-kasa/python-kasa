@@ -6,6 +6,7 @@ from asyncclick.testing import CliRunner
 from kasa.ble import SERVICE_UUID, BleSetupSession
 from kasa.ble.srp import auth_hash
 from kasa.cli.main import cli
+from kasa.exceptions import UnsupportedDeviceError
 
 from .fakedevice import FakeDevice
 
@@ -165,6 +166,35 @@ async def test_discover_finds_service_data_only_devices(mocker):
     assert '"needs_wifi": true' in res.output
     assert '"supported": true' in res.output
     assert '"address": "Y"' in res.output
+
+
+async def test_discover_lists_devices_without_service_data(mocker):
+    """Regression: devices only listing the service UUID were skipped silently."""
+    pytest.importorskip("bleak")
+    device = SimpleNamespace(address="02:00:00:00:10:46", name="Plug")
+    adv = SimpleNamespace(
+        local_name=None, rssi=-60, service_uuids=[SERVICE_UUID], service_data={}
+    )
+    mocker.patch("bleak.BleakScanner.discover", return_value={"a": (device, adv)})
+    res = await CliRunner().invoke(cli, ["--json", "ble", "discover"])
+    assert res.exit_code == 0, res.output
+    assert '"address": "02:00:00:00:10:46"' in res.output
+    assert '"supported": false' in res.output
+    assert '"bound": null' in res.output
+
+    res = await CliRunner().invoke(cli, ["ble", "discover"])
+    assert res.exit_code == 0, res.output
+    assert "Plug (02:00:00:00:10:46)" in res.output
+    assert "supported=False" in res.output
+
+
+async def test_unsupported_login_is_explained(fake_connect):
+    """A P100 plug answers the login with TRANSPORT_NOT_AVAILABLE_ERROR."""
+    fake_connect.handshake_error = 1002
+    res = await CliRunner().invoke(cli, ["ble", "--address", "AA:BB", "info"])
+    assert res.exit_code != 0
+    assert isinstance(res.exception, SystemExit | UnsupportedDeviceError)
+    assert "only bulbs are supported" in res.output
 
 
 @pytest.mark.parametrize(

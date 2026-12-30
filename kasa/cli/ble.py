@@ -28,7 +28,8 @@ def _require_bleak() -> None:
 @click.option(
     "--address",
     envvar="KASA_BLE_ADDRESS",
-    help="Bluetooth address of the device, as shown by `kasa ble discover`.",
+    help="Bluetooth address of the device, as shown by `kasa ble discover`. "
+    "On macOS, this is a UUID assigned by the system.",
 )
 @click.option(
     "--ble-timeout",
@@ -99,18 +100,37 @@ async def _connect(ctx: click.Context) -> AsyncIterator[BleSetupSession]:
 @ble.command()
 @click.pass_context
 async def discover(ctx: click.Context) -> list[dict]:
-    """List nearby devices waiting for Bluetooth setup."""
+    """List nearby devices offering Bluetooth setup, including unsupported ones."""
     _require_bleak()
     from bleak import BleakScanner
 
     echo("Scanning for Bluetooth devices..")
-    # The devices only send service data and do not list the service UUID,
-    # so a service_uuids scan filter would drop them.
+    # Bulbs only send service data and do not list the service UUID, so a
+    # service_uuids scan filter would drop them.
     found = await BleakScanner.discover(timeout=ctx.obj["timeout"], return_adv=True)
     devices = []
     for device, adv in found.values():
         data = adv.service_data.get(SERVICE_UUID)
         if data is None:
+            if SERVICE_UUID not in adv.service_uuids:
+                continue
+            # Without service data, nothing is known about the device's state.
+            echo(
+                f"{adv.local_name or device.name or '?'} ({device.address}) "
+                f"rssi={adv.rssi} no setup data supported=False"
+            )
+            devices.append(
+                {
+                    "name": adv.local_name or device.name,
+                    "address": device.address,
+                    "rssi": adv.rssi,
+                    "protocol_version": None,
+                    "product_type": None,
+                    "bound": None,
+                    "needs_wifi": None,
+                    "supported": False,
+                }
+            )
             continue
         info = BleAdvertisement.from_service_data(data)
         echo(
