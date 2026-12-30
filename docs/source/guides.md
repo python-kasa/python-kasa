@@ -6,6 +6,7 @@ Guides of how to perform common actions using the library.
 :maxdepth: 2
 
 guides/discover
+guides/ble
 guides/connect
 guides/device
 guides/module
