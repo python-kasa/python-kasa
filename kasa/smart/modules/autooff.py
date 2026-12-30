@@ -65,10 +65,7 @@ class AutoOff(SmartModule):
 
     async def set_enabled(self, enable: bool) -> dict:
         """Enable/disable auto off."""
-        return await self.call(
-            "set_auto_off_config",
-            {"enable": enable, "delay_min": self.data["delay_min"]},
-        )
+        return await self._set_config(enable=enable, delay_min=self.delay)
 
     @property
     def delay(self) -> int:
@@ -77,9 +74,18 @@ class AutoOff(SmartModule):
 
     async def set_delay(self, delay: int) -> dict:
         """Set time until auto off."""
-        return await self.call(
-            "set_auto_off_config", {"delay_min": delay, "enable": self.data["enable"]}
-        )
+        return await self._set_config(enable=self.enabled, delay_min=delay)
+
+    async def _set_config(self, *, enable: bool, delay_min: int) -> dict:
+        """Send the whole config and keep the cached copy in sync.
+
+        Both values are sent on every call, so a stale cached value would revert a
+        setting changed since the last update.
+        """
+        config = {"enable": enable, "delay_min": delay_min}
+        response = await self.call("set_auto_off_config", config)
+        self.data.update(config)
+        return response
 
     @property
     def is_timer_active(self) -> bool:

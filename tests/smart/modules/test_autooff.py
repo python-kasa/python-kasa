@@ -96,3 +96,28 @@ async def test_auto_off_at(
         assert isinstance(autooff_at.value, datetime)
     else:
         assert autooff_at.value is None
+
+
+@autooff
+async def test_consecutive_settings(dev: SmartDevice) -> None:
+    """Test that settings changed without an update in between are all kept."""
+    autooff = next(get_parent_and_child_modules(dev, Module.AutoOff))
+    assert autooff
+
+    await autooff.set_enabled(False)
+    await autooff.set_delay(120)
+    await dev.update()
+
+    await autooff.set_delay(60)
+    await autooff.set_enabled(True)
+    await dev.update()
+
+    assert autooff.delay == 60
+    assert autooff.enabled is True
+
+    await autooff.set_enabled(False)
+    await autooff.set_delay(30)
+    await dev.update()
+
+    assert autooff.enabled is False
+    assert autooff.delay == 30
