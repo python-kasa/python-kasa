@@ -253,17 +253,29 @@ class KlapTransport(BaseTransport):
 
     def _fallback_auth_hashes(self) -> list[tuple[str, bytes, bool]]:
         """Return fallback descriptions, auth hashes and whether to save the hash."""
-        username = self._credentials.username if self._credentials else ""
+        account = self._credentials or Credentials()
+        username = account.username
+        normalized_username = username.strip().lower()
         setup_password = get_default_credentials(DEFAULT_CREDENTIALS["KASA"]).password
+        fallbacks = []
+        if normalized_username:
+            # Phone keyboards like to capitalize the first letter of the e-mail
+            fallbacks.append(
+                (
+                    "the trimmed and lowercased account e-mail",
+                    Credentials(normalized_username, account.password),
+                    True,
+                )
+            )
         # The Kasa app uses this pair, with the e-mail trimmed and lowercased,
         # when the discovery reply has ANS
-        fallbacks = [
+        fallbacks += [
             (
                 "the account e-mail with the setup password",
                 Credentials(name, setup_password),
                 True,
             )
-            for name in dict.fromkeys([username, username.strip().lower()])
+            for name in dict.fromkeys([username, normalized_username])
             if name
         ]
         fallbacks += [
