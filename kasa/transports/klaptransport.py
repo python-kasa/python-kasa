@@ -376,14 +376,17 @@ class KlapTransport(BaseTransport):
             + f"Response status is {response_status}, Request was {request}"
         )
         if response_status != 200:
-            _LOGGER.error("Query failed after successful authentication: %s", msg)
             # If we failed with a security error, force a new handshake next time.
             if response_status == 403:
+                _LOGGER.debug(
+                    "Device %s returned 403, session may have expired", self._host
+                )
                 self._handshake_done = False
                 raise _RetryableError(
                     "Got a security error from %s after handshake completed", self._host
                 )
             else:
+                _LOGGER.error("Query failed after successful authentication: %s", msg)
                 raise KasaException(
                     f"Device {self._host} responded with {response_status} to "
                     f"request with seq {seq}"
