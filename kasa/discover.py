@@ -1007,3 +1007,11 @@ class DiscoveryResult(_DiscoveryBaseMixin):
     is_support_iot_cloud: bool | None = None
     obd_src: str | None = None
     factory_default: bool | None = None
+
+    # Tapo battery cameras include these in the plaintext UDP discovery reply.
+    power: str | None = None
+    power_mode: str | None = None
+    battery_percent: int | None = None
+    battery_charging: bool | None = None
+    low_battery: bool | None = None
+    sleep: bool | None = None
