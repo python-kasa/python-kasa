@@ -778,6 +778,37 @@ async def test_discovery_device_repr(discovery_mock, mocker: MockerFixture) -> N
         assert "update() needed" in repr_
 
 
+def test_discovery_result_keeps_tapo_battery_fields() -> None:
+    """Tapo battery-camera discovery fields survive DiscoveryResult parsing."""
+    result = {
+        "device_type": "SMART.IPCAMERA",
+        "device_model": "C460",
+        "device_id": "00000000000000000000000000000000",
+        "ip": "192.168.102.15",
+        "mac": "B8-FB-B3-00-00-00",
+        "firmware_version": "1.2.2 Build 260416 Rel.13928n",
+        "hardware_version": "1.0",
+        "sleep": True,
+        "battery_charging": False,
+        "battery_percent": 87,
+        "low_battery": False,
+        "power": "BATTERY",
+        "power_mode": "BATTERY",
+    }
+    parsed = DiscoveryResult.from_dict(result)
+    as_dict = parsed.to_dict()
+
+    assert parsed.power == "BATTERY"
+    assert parsed.power_mode == "BATTERY"
+    assert parsed.battery_percent == 87
+    assert parsed.battery_charging is False
+    assert parsed.low_battery is False
+    assert parsed.sleep is True
+    assert as_dict["power"] == "BATTERY"
+    assert as_dict["battery_percent"] == 87
+    assert as_dict["sleep"] is True
+
+
 async def test_connection_parameters_from_encrypt_type_list_only():
     """Cameras that send only the encrypt_type list are treated as AES login."""
     result = {
